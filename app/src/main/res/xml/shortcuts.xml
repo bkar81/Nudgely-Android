@@ -1,0 +1,6 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new" android:enabled="true" android:icon="@drawable/ic_shortcut_new"
+        android:shortcutShortLabel="@string/new_note" android:shortcutLongLabel="@string/new_note_long">
+        <intent android:action="dev.bkar81.nudgely.NEW" android:targetPackage="dev.bkar81.nudgely" android:targetClass="dev.bkar81.nudgely.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,154 @@
+package dev.bkar81.nudgely.ui
+
+// Nudgely · settings · © BYK. All Rights Reserved.
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.bkar81.nudgely.App
+import dev.bkar81.nudgely.alerts.Alarms
+import dev.bkar81.nudgely.alerts.Alerts
+import dev.bkar81.nudgely.data.Store
+import dev.bkar81.nudgely.google.Google
+
+interface SettingsActions {
+    fun connect(); fun disconnect(); fun syncNow(); fun askNotifications(); fun askExact(); fun testAlert(); fun testVoice()
+    fun exportBackup(); fun importBackup(); fun clearDone(); fun voiceSettings()
+}
+
+@Composable
+private fun Guide(title: String, steps: List<String>) {
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(14.dp)).background(pal.bg2)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ico("chev", 16.dp, pal.pText, Modifier.graphicsLayer { rotationZ = if (open) 90f else 0f }); Spacer(Modifier.width(8.dp))
+            Text(title, color = pal.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
+        if (open) Column(Modifier.padding(start = 14.dp, end = 12.dp, bottom = 12.dp)) {
+            steps.forEachIndexed { i, s -> Text("${i + 1}. $s", color = pal.text, fontSize = 13.sp, modifier = Modifier.padding(vertical = 3.dp)) }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(a: SettingsActions) {
+    Store.rev.intValue
+    val s = Store.settings; val ctx = App.ctx
+    fun set(f: () -> Unit) { f(); Store.saveSettings() }
+    val mins = listOf(5 to "5 min", 10 to "10 min", 15 to "15 min", 20 to "20 min", 30 to "30 min", 60 to "1 hour")
+    Column {
+        ViewHead("Settings", "gear")
+        Section("Google Calendar")
+        CardBox {
+            val name = Store.str("gname")
+            Text(if (Google.wasConnected()) "Connected" + (name?.let { " as $it" } ?: "") else "Not connected", fontWeight = FontWeight.Bold, color = pal.text)
+            Text(if (Google.wasConnected()) "Notes sync with your Nudgely calendars, so your phone and PC stay in step." else "Nudgely works fully on this phone. Connect Google to sync with your PC and share categories.",
+                color = pal.muted, fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (Google.wasConnected()) { PrimaryBtn("Sync now", "cloud", small = true) { a.syncNow() }; GhostBtn("Disconnect") { a.disconnect() } }
+                else PrimaryBtn("Connect Google", "google", small = true) { a.connect() }
+            }
+            Toggle("Show my calendar events", "Read only. Nudgely never writes to your main calendar.", s.showEvents) { set { s.showEvents = it } }
+            Select("Extra Google Calendar alerts if I ignore a note", listOf(0 to "None, one alert only", 1 to "1 extra alert", 2 to "2 extra alerts", 3 to "3 extra alerts"), s.googleNags) { v -> set { s.googleNags = v } }
+            Text("These are for your PC and Google Calendar. On this phone, Nudgely rings by itself. If Google Calendar on this phone also pops up, turn off its notifications for the Nudgely calendars.", color = pal.muted, fontSize = 12.sp)
+            Toggle("Use full calendar permission", "Only if connecting fails with the normal permission.", s.fullScope) { set { s.fullScope = it } }
+            Guide("How to set up Google (one time)", listOf(
+                "Open console.cloud.google.com on a computer and pick the Google Cloud project you made for Nudgely (the same one your PC uses).",
+                "Go to Clients (or Credentials) \u203a Create client \u203a type Android.",
+                "Package name: dev.bkar81.nudgely. SHA-1: the fingerprint in your keystore-info file. Press Create.",
+                "If you install Nudgely from the Play Store, make one more Android client with the SHA-1 from Play Console \u203a App integrity.",
+                "Under Audience \u203a Test users, make sure your Gmail is there.",
+                "Come back here and press Connect Google. Google may say it hasn\u2019t verified the app: press Continue and allow every box."))
+            Guide("How to share a category", listOf(
+                "In Google Cloud, add the other person\u2019s Gmail under Google Auth Platform \u203a Audience \u203a Test users.",
+                "Open Categories, pick one, press Share, type their Gmail, pick Can edit or Read only and confirm. Google emails them.",
+                "Press Send code and send it to them yourself. Nudgely never sends anything by itself.",
+                "They connect Google with their own account, then open Categories \u203a Join it and paste the code.",
+                "To stop sharing, open Share and press the bin next to their address."))
+        }
+        Section("You")
+        CardBox {
+            var nm by remember { mutableStateOf(s.name) }
+            Field("What should I call you?", nm, { nm = it; s.name = it.trim(); Store.saveSettings() }, "From your Google account")
+        }
+        Section("Reminders")
+        CardBox {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Select("No time said? Remind me in", mins, s.defaultMinutes, Modifier.weight(1f)) { v -> set { s.defaultMinutes = v } }
+                Select("Nag again every", mins, s.nagMinutes, Modifier.weight(1f)) { v -> set { s.nagMinutes = v }; Alarms.rescheduleAll(ctx) }
+            }
+            Select("\u201cMorning\u201d means", (6..10).map { it to "$it AM" }, s.morningHour) { v -> set { s.morningHour = v } }
+            Toggle("Nag new notes", "Keep asking until I tick it off", s.nag) { set { s.nag = it } }
+            Toggle("Save as soon as I stop talking", "Off: check the text first, then press send", s.autoSave) { set { s.autoSave = it } }
+        }
+        Section("Alerts on this phone")
+        CardBox {
+            StatusRow("Notifications", if (Alerts.canNotify(ctx)) "On" else "Off. Reminders can\u2019t show.", if (Alerts.canNotify(ctx)) null else "Turn on") { a.askNotifications() }
+            StatusRow("Ring on time", if (Alarms.canExact(ctx)) "On. Reminders ring at the exact minute, even when the app is closed." else "Off. Android may delay reminders by a few minutes.",
+                if (Alarms.canExact(ctx)) null else "Allow") { a.askExact() }
+            Toggle("Read reminders aloud when the app is closed", "Says \u201cReminder. Buy a milk packet\u201d when the phone isn\u2019t on silent", s.speakClosed) { set { s.speakClosed = it } }
+            Row(Modifier.padding(top = 6.dp)) { GhostBtn("Send a test alert", "bell") { a.testAlert() } }
+        }
+        Section("Voice")
+        CardBox {
+            Toggle("Read reminders aloud", "Uses your phone\u2019s built-in voice", s.readAloud) { set { s.readAloud = it } }
+            Toggle("Listen for my answer", "On the alert screen, say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d", s.listenReply) { set { s.listenReply = it } }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Select("Accent", listOf("en-IN" to "English (India)", "en-US" to "English (US)", "en-GB" to "English (UK)"), s.lang, Modifier.weight(1f)) { v -> set { s.lang = v } }
+                Select("Speaking speed", listOf(0.85f to "Slow", 1f to "Normal", 1.15f to "Fast"), s.rate, Modifier.weight(1f)) { v -> set { s.rate = v } }
+            }
+            Toggle("Use offline voice when it\u2019s ready", "Uses the phone\u2019s on-device speech if its English pack is downloaded. Otherwise the phone\u2019s normal voice typing (needs internet).", s.preferOffline) { set { s.preferOffline = it } }
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostBtn("Test voice", "speaker") { a.testVoice() }
+                GhostBtn("Offline voice settings", "download") { a.voiceSettings() }
+            }
+        }
+        Section("Look")
+        CardBox { Select("Theme", listOf("auto" to "Match my phone", "light" to "Light", "dark" to "Dark"), s.theme) { v -> set { s.theme = v } } }
+        Section("Your data")
+        CardBox {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostBtn("Export backup", modifier = Modifier.weight(1f)) { a.exportBackup() }
+                GhostBtn("Import backup", modifier = Modifier.weight(1f)) { a.importBackup() }
+            }
+            Row(Modifier.padding(top = 8.dp)) { GhostBtn("Clear done notes", danger = true) { a.clearDone() } }
+            Text("Your notes are saved on this phone and, if you connect Google, in your own Google Calendar. Nudgely has no server and sends your notes nowhere else.", color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            MascotImg(64.dp)
+            Text("Nudgely ${App.VERSION}", fontWeight = FontWeight.Bold, color = pal.text)
+            Text("Made by BYK \u00b7 All Rights Reserved", color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Ask for permission to reuse: bkar.dev@gmail.com", color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun StatusRow(title: String, sub: String, btn: String?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.SemiBold, color = pal.text, fontSize = 15.sp); Text(sub, color = pal.muted, fontSize = 13.sp) }
+        if (btn != null) { Spacer(Modifier.width(8.dp)); PrimaryBtn(btn, small = true) { onClick() } }
+    }
+}

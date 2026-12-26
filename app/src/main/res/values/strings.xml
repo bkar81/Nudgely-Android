@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Nudgely</string>
+    <string name="new_note">New note</string>
+    <string name="new_note_long">Add a reminder or note</string>
+</resources>
