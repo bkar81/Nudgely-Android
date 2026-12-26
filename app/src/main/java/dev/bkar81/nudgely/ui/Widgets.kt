@@ -174,11 +174,11 @@ fun <T> Select(label: String, options: List<Pair<T, String>>, value: T, modifier
 
 
 @Composable
-fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String = "", singleLine: Boolean = true, modifier: Modifier = Modifier,
+fun Field(label: String, value: String, onChange: (String) -> Unit, placeholder: String = "", singleLine: Boolean = true, minLines: Int = 3, modifier: Modifier = Modifier,
           keyboard: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default) {
     Column(modifier.padding(vertical = 4.dp)) {
         if (label.isNotEmpty()) Text(label, color = pal.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
-        OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = singleLine, minLines = if (singleLine) 1 else 3, keyboardOptions = keyboard,
+        OutlinedTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = singleLine, minLines = if (singleLine) 1 else minLines, keyboardOptions = keyboard,
             placeholder = { Text(placeholder, color = pal.muted) }, shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = pal.p, unfocusedBorderColor = pal.line, focusedContainerColor = pal.card, unfocusedContainerColor = pal.card,
                 focusedTextColor = pal.text, unfocusedTextColor = pal.text, cursorColor = pal.p))

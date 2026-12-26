@@ -13,13 +13,16 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 shot() { sleep "${2:-4}"; adb exec-out screencap -p > "shots/$NAME-$1.png"; }
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --ez demo true --es screen today
 shot today 6
-for s in $SCREENS; do :; done
 for s in upcoming categories category done settings listening edit; do
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen "$s"
   shot "$s"
 done
-adb shell am start -W -n $PKG/dev.bkar81.nudgely.AlertActivity --es demo first || true
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen alert
 shot alert
+adb shell input keyevent 4; sleep 1
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen today
+sleep 3; adb shell input swipe 540 1500 540 400 600
+shot today-notes 3
 adb logcat -d -t 400 '*:E' > "shots/$NAME-errors.txt" || true
 ls -la shots
 

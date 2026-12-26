@@ -21,6 +21,7 @@ object Demo {
             "category" -> Store.lists.firstOrNull { it.name == "Shopping list" }?.let { st.openList(it.id) }
             "listening" -> { st.go("home"); st.heard = "Remind me to call the bank tomorrow at 11"; st.listening = true }
             "edit" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { st.edit = it to false } }
+            "alert" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "first"))
             else -> st.go(s)
         }
     }

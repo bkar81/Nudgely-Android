@@ -78,13 +78,17 @@ interface Actions {
 @Composable
 fun TopBar(st: UiState, a: Actions) {
     Store.rev.intValue
-    val (state, text) = SyncCtl.state.value
+    val (state, text0) = SyncCtl.state.value
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val narrow = maxWidth < 380.dp
+    val text = if (maxWidth < 420.dp && text0 == "Connect Google") "Connect" else text0
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         MascotImg(44.dp); Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text("Nudgely", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = pal.text, maxLines = 1)
-            Text("Your Voice Reminder & Personal Secretary", color = pal.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!narrow) Text("Voice Reminder & Secretary", color = pal.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        Spacer(Modifier.width(6.dp))
         val pend = Store.pendingCount()
         Row(Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(99.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(99.dp))
             .clickable(onClickLabel = "Sync with Google") { a.chip() }.padding(horizontal = 11.dp).semantics { contentDescription = text },
@@ -97,6 +101,7 @@ fun TopBar(st: UiState, a: Actions) {
             Spacer(Modifier.width(5.dp))
             Text(text, color = pal.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.widthIn(max = 120.dp), overflow = TextOverflow.Ellipsis)
         }
+    }
     }
 }
 
@@ -340,8 +345,8 @@ fun TodayRow(st: UiState, n: Note) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).clickable { openNote(st, n) }) {
             Row(verticalAlignment = Alignment.CenterVertically) { PrioDot(n); Text(n.title, color = pal.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text((if (over) "Due " + Logic.relTxt(due) else Logic.relTxt(due)) + (if (n.repeat != null) " · " + Logic.repTxt(n.repeat) else ""), color = if (over) pal.warn else pal.muted, fontSize = 12.sp, maxLines = 1)
+            MetaFlow {
+                Text((if (over) "Due " + Logic.relTxt(due) else Logic.relTxt(due)) + (if (n.repeat != null) " · " + Logic.repTxt(n.repeat) else ""), color = if (over) pal.warn else pal.muted, fontSize = 12.sp)
                 ListTag(Store.listOf(n))
             }
         }
@@ -472,10 +477,12 @@ private fun ItemRow(st: UiState, n: Note, isDone: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) { PrioDot(n)
                 Text(n.title, color = if (isDone) pal.muted else pal.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     textDecoration = if (isDone) androidx.compose.ui.text.style.TextDecoration.LineThrough else null) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Ico("clock", 13.dp, pal.muted); Spacer(Modifier.width(3.dp))
-                Text((n.due?.let { Logic.fmtTime(it) } ?: "No reminder") + (if (n.repeat != null) " · " + Logic.repTxt(n.repeat) else "") + (if (n.notes.isNotEmpty()) " · note" else "") +
-                    (if (isDone && n.doneBy.isNotEmpty() && Store.sharedList(l)) " · ticked by ${n.doneBy}" else ""), color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+            MetaFlow {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Ico("clock", 13.dp, pal.muted); Spacer(Modifier.width(3.dp))
+                    Text((n.due?.let { Logic.fmtTime(it) } ?: "No reminder") + (if (n.repeat != null) " · " + Logic.repTxt(n.repeat) else "") + (if (n.notes.isNotEmpty()) " · note" else "") +
+                        (if (isDone && n.doneBy.isNotEmpty() && Store.sharedList(l)) " · ticked by ${n.doneBy}" else ""), color = pal.muted, fontSize = 12.sp)
+                }
                 ListTag(l)
             }
         }
@@ -539,7 +546,11 @@ fun CategoryScreen(st: UiState, a: Actions) {
                 Text(l.name, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = pal.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(Logic.roleTxt(l), color = pal.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (l.role == "owner" && !l.def) { PrimaryBtn("Share", "people", small = true) { openShare(st, l) }; Spacer(Modifier.width(6.dp)) }
+            if (l.role == "owner" && !l.def) {
+                if (App.ctx.resources.configuration.screenWidthDp < 400 || App.ctx.resources.configuration.fontScale > 1.15f) RoundBtn("people", "Share", 42.dp, pal.pText) { openShare(st, l) }
+                else PrimaryBtn("Share", "people", small = true) { openShare(st, l) }
+                Spacer(Modifier.width(6.dp))
+            }
             Box { RoundBtn("more", "More") { menu = true }; ListMenu(st, l, menu) { menu = false } }
         }
         if (ed) SayBox(st.listInput, { st.listInput = it }, "Add to ${l.name}", onMic = { a.mic() }, onSend = { a.submitList() })
@@ -629,3 +640,7 @@ private fun LRow(st: UiState, n: Note, l: Cat, manual: Boolean, grip: Modifier?)
         }
     }
 }
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun MetaFlow(content: @Composable () -> Unit) = androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) { content() }

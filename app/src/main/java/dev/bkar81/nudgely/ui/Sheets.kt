@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,7 +99,7 @@ fun SheetTitle(t: String, onClose: () -> Unit) {
 @Composable
 fun Sheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = pal.card, dragHandle = null) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp).navigationBarsPadding().imePadding()) { content() }
+        Column(Modifier.fillMaxWidth().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp).navigationBarsPadding().imePadding()) { content() }
     }
 }
 
@@ -122,7 +124,7 @@ fun EditSheet(st: UiState) {
     var pickTime by remember { mutableStateOf(false) }
     Sheet(close) {
         SheetTitle(if (isNew) "New note" else "Edit note", close)
-        Field("What to remember", title, { title = it }, "Buy a milk packet")
+        Field("What to remember", title, { title = it.replace("\n", " ") }, "Buy a milk packet", singleLine = false, minLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Select("Category", Store.lists.filter { Store.writable(it) }.map { it.id to (it.name + if (Store.sharedList(it)) " (shared)" else "") }, list, Modifier.weight(1.4f)) { list = it }
             Select("Priority", PRIO.mapIndexed { i, p -> i to p }, prio, Modifier.weight(1f)) { prio = it }
@@ -411,13 +413,14 @@ fun ConfirmDialog(st: UiState) {
 @Composable
 fun ListeningOverlay(st: UiState, listId: String?, onStop: () -> Unit, onCancel: () -> Unit, onKeyboard: () -> Unit) {
     if (!st.listening) return
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false)) {
         val inf = rememberInfiniteTransition(label = "pulse")
         val sc by inf.animateFloat(1f, 1.08f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "s")
         val ph by inf.animateFloat(0f, 6.283f, infiniteRepeatable(tween(1600)), label = "p")
-        Column(Modifier.fillMaxSize().background(pal.bg).padding(24.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.weight(0.6f))
-            Box(Modifier.graphicsLayer { scaleX = sc; scaleY = sc }) { BigMic(120.dp) { onStop() } }
+        val small = LocalContext.current.resources.configuration.screenHeightDp < 640
+        Column(Modifier.fillMaxSize().background(pal.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(if (small) 8.dp else 40.dp))
+            Box(Modifier.graphicsLayer { scaleX = sc; scaleY = sc }) { BigMic(if (small) 84.dp else 120.dp) { onStop() } }
             Spacer(Modifier.height(18.dp))
             Text("Listening\u2026", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = pal.text)
             Text("Speak your reminder, task or plan", color = pal.muted)
@@ -435,7 +438,7 @@ fun ListeningOverlay(st: UiState, listId: String?, onStop: () -> Unit, onCancel:
                 Text(st.heard.ifEmpty { "\u2026" }, color = pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
                 Preview(st.heard, listId)
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 RoundBtn("x", "Cancel", 52.dp) { onCancel() }
                 PrimaryBtn("Stop listening", "stop") { onStop() }
