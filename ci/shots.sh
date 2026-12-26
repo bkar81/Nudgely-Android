@@ -26,6 +26,19 @@ shot today-notes 3
 adb logcat -d -t 400 '*:E' > "shots/$NAME-errors.txt" || true
 ls -la shots
 
+# alarm test: a reminder due in 40 s must ring while the app is in the background
+if [ "$NAME" = "normal" ]; then
+  adb shell appops set $PKG SCHEDULE_EXACT_ALARM allow || true
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --ez testAlarm true --es screen today
+  sleep 3; adb shell input keyevent 3
+  sleep 75
+  adb shell dumpsys notification --noredact | grep -A6 "pkg=$PKG" | head -40 > "shots/$NAME-alarm-notification.txt" || true
+  adb shell dumpsys alarm | grep -B2 -A6 "$PKG" | head -60 > "shots/$NAME-alarm-alarms.txt" || true
+  adb shell cmd statusbar expand-notifications; sleep 3
+  adb exec-out screencap -p > "shots/$NAME-alarm-shade.png"
+  adb shell cmd statusbar collapse
+fi
+
 # smoke test of the shrunk release build (signed here with a throwaway key, only for this test)
 if [ "$NAME" = "normal" ]; then
   BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)

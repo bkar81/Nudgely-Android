@@ -14,6 +14,12 @@ object Demo {
     fun handle(a: MainActivity, i: Intent, st: UiState) {
         if (i.getBooleanExtra("demo", false)) seed(st)
         if (Store.str("demo") == "1") { st.demo = true; if (st.demoEvents.isEmpty()) events(st) }
+        if (i.getBooleanExtra("testAlarm", false)) {
+            val now = System.currentTimeMillis()
+            Store.notes.add(Note(id = "alarmtest", title = "Take the clothes off the line", due = now + 40_000, nag = true, list = "me", dirty = false))
+            App.changed()
+        }
+        if (i.getStringExtra("screen") != null) { st.edit = null; st.listening = false; st.share = null; st.catEdit = null; st.catNew = false }
         when (val s = i.getStringExtra("screen")) {
             null -> {}
             "today" -> st.go("home")
