@@ -22,3 +22,18 @@ adb shell am start -W -n $PKG/dev.bkar81.nudgely.AlertActivity --es demo first |
 shot alert
 adb logcat -d -t 400 '*:E' > "shots/$NAME-errors.txt" || true
 ls -la shots
+
+# smoke test of the shrunk release build (signed here with a throwaway key, only for this test)
+if [ "$NAME" = "normal" ]; then
+  BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+  keytool -genkeypair -keystore /tmp/t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 2 -dname "CN=test" >/dev/null 2>&1
+  "$BT/apksigner" sign --ks /tmp/t.jks --ks-pass pass:android --out /tmp/rel.apk out/app-release-unsigned.apk
+  adb install -r /tmp/rel.apk
+  adb logcat -c
+  adb shell am start -W -n dev.bkar81.nudgely/.MainActivity
+  sleep 6; adb exec-out screencap -p > "shots/$NAME-release-today.png"
+  for s in upcoming categories done settings; do :; done
+  adb shell input tap 540 1840; sleep 3; adb exec-out screencap -p > "shots/$NAME-release-tab.png"
+  adb logcat -d | grep -E "FATAL|AndroidRuntime|Exception" | head -60 > "shots/$NAME-release-crash.txt" || true
+  adb shell pidof dev.bkar81.nudgely > "shots/$NAME-release-pid.txt" || true
+fi
