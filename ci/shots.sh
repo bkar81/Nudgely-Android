@@ -7,7 +7,7 @@ APK=$(ls out/*debug*.apk | head -1)
 adb install -r "$APK"
 adb shell settings put system font_scale "$FONT"
 adb shell cmd uimode night "$NIGHT"
-adb shell wm size
+SZ=$(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1); W=${SZ%x*}; H=${SZ#*x}; echo "size $W x $H"
 PKG=dev.bkar81.nudgely.debug
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 shot() { sleep "${2:-4}"; adb exec-out screencap -p > "shots/$NAME-$1.png"; }
@@ -21,7 +21,7 @@ adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen alert
 shot alert
 adb shell input keyevent 4; sleep 1
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen today
-sleep 3; adb shell input swipe 540 1500 540 400 600
+sleep 3; adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/5)) 600
 shot today-notes 3
 adb logcat -d -t 400 '*:E' > "shots/$NAME-errors.txt" || true
 ls -la shots
@@ -36,7 +36,7 @@ if [ "$NAME" = "normal" ]; then
   adb shell am start -W -n dev.bkar81.nudgely/.MainActivity
   sleep 6; adb exec-out screencap -p > "shots/$NAME-release-today.png"
   for s in upcoming categories done settings; do :; done
-  adb shell input tap 540 1840; sleep 3; adb exec-out screencap -p > "shots/$NAME-release-tab.png"
+  adb shell input tap $((W*3/10)) $((H-60)); sleep 3; adb exec-out screencap -p > "shots/$NAME-release-tab.png"
   adb logcat -d | grep -E "FATAL|AndroidRuntime|Exception" | head -60 > "shots/$NAME-release-crash.txt" || true
   adb shell pidof dev.bkar81.nudgely > "shots/$NAME-release-pid.txt" || true
 fi
