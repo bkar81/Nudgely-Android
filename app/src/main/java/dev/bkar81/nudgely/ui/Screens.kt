@@ -226,9 +226,10 @@ fun TodayScreen(st: UiState, a: Actions) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ico("note", 22.dp, pal.pText); Spacer(Modifier.width(8.dp))
                 Text("Today's Notes", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = pal.text); Spacer(Modifier.width(8.dp))
-                Badge("${today.size} item${if (today.size == 1) "" else "s"}"); Spacer(Modifier.weight(1f))
-                Row(Modifier.clip(RoundedCornerShape(99.dp)).background(pal.pSoft).clickable { newNote(st, null) }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Ico("plus", 16.dp, pal.pText); Spacer(Modifier.width(3.dp)); Text("Add", color = pal.pText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Badge("${today.size}"); Spacer(Modifier.weight(1f))
+                Row(Modifier.clip(RoundedCornerShape(99.dp)).background(pal.pSoft).clickable(onClickLabel = "Add note") { newNote(st, null) }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ico("plus", 16.dp, pal.pText)
+                    if (!compact()) { Spacer(Modifier.width(3.dp)); Text("Add", color = pal.pText, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1) }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -339,22 +340,23 @@ fun ReadOnlyTag() = Row(verticalAlignment = Alignment.CenterVertically) { Ico("e
 fun TodayRow(st: UiState, n: Note) {
     val now = System.currentTimeMillis(); val due = n.due ?: now; val over = due < now
     var snz by remember { mutableStateOf(false) }
+    val cp = compact()
     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(Logic.fmtTime(due), Modifier.widthIn(min = 72.dp).clip(RoundedCornerShape(12.dp)).background(if (over) pal.warnSoft else pal.pSoft).padding(horizontal = 8.dp, vertical = 6.dp),
+        Text(Logic.fmtTime(due), Modifier.widthIn(min = if (cp) 0.dp else 72.dp).clip(RoundedCornerShape(12.dp)).background(if (over) pal.warnSoft else pal.pSoft).padding(horizontal = 8.dp, vertical = 6.dp),
             color = if (over) pal.warn else pal.pText, fontWeight = FontWeight.Bold, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(if (cp) 8.dp else 10.dp))
         Column(Modifier.weight(1f).clickable { openNote(st, n) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) { PrioDot(n); Text(n.title, color = pal.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            Row(verticalAlignment = Alignment.CenterVertically) { PrioDot(n); Text(n.title, color = pal.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             MetaFlow {
                 Text((if (over) "Due " + Logic.relTxt(due) else Logic.relTxt(due)) + (if (n.repeat != null) " · " + Logic.repTxt(n.repeat) else ""), color = if (over) pal.warn else pal.muted, fontSize = 12.sp)
                 ListTag(Store.listOf(n))
             }
         }
         if (Store.canEdit(n)) {
-            Spacer(Modifier.width(6.dp)); DoneBtn(n); Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(if (cp) 4.dp else 6.dp)); DoneBtn(n); Spacer(Modifier.width(if (cp) 4.dp else 6.dp))
             Box {
                 Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(99.dp)).border(1.5.dp, pal.p.copy(alpha = .45f), RoundedCornerShape(99.dp)).background(pal.card)
-                    .clickable(onClickLabel = "Snooze") { snz = true }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) { Ico("snooze", 18.dp, pal.pText) }
+                    .clickable(onClickLabel = "Snooze") { snz = true }.padding(horizontal = if (cp) 8.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) { Ico("snooze", 18.dp, pal.pText) }
                 SnoozeMenu(n, snz, { snz = false }) { openNote(st, n) }
             }
         } else ReadOnlyTag()
@@ -644,3 +646,6 @@ private fun LRow(st: UiState, n: Note, l: Cat, manual: Boolean, grip: Modifier?)
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MetaFlow(content: @Composable () -> Unit) = androidx.compose.foundation.layout.FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) { content() }
+
+/** Narrow phone or large text: tighter rows. */
+fun compact(): Boolean { val c = App.ctx.resources.configuration; return c.screenWidthDp < 400 || c.fontScale > 1.15f }

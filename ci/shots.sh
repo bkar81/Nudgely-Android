@@ -21,7 +21,7 @@ adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen alert
 shot alert
 adb shell input keyevent 4; sleep 1
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen today
-sleep 3; adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/5)) 600
+sleep 3; adb shell input swipe $((W/2)) $((H*17/20)) $((W/2)) $((H/10)) 800
 shot today-notes 3
 adb logcat -d -t 400 '*:E' > "shots/$NAME-errors.txt" || true
 ls -la shots
