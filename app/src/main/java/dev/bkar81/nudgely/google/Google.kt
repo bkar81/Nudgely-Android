@@ -123,7 +123,7 @@ object Google {
     private suspend fun call(ctx: Context, method: String, path: String, body: JSONObject? = null): JSONObject? = try {
         api(ctx, method, path, body)
     } catch (e: ApiError) {
-        if (e.code == 401 && wasConnected()) api(ctx, method, path, body, true) else throw e
+        if (e.code == 401 && wasConnected()) api(ctx, method, path, body) else throw e
     }
 
     private suspend fun listAll(ctx: Context, path: String): List<JSONObject> {
