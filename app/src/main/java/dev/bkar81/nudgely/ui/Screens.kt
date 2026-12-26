@@ -226,7 +226,7 @@ fun TodayScreen(st: UiState, a: Actions) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ico("note", 22.dp, pal.pText); Spacer(Modifier.width(8.dp))
                 Text("Today's Notes", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = pal.text); Spacer(Modifier.width(8.dp))
-                Badge("${today.size}"); Spacer(Modifier.weight(1f))
+                Badge(if (compact()) "${today.size}" else "${today.size} item${if (today.size == 1) "" else "s"}"); Spacer(Modifier.weight(1f))
                 Row(Modifier.clip(RoundedCornerShape(99.dp)).background(pal.pSoft).clickable(onClickLabel = "Add note") { newNote(st, null) }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ico("plus", 16.dp, pal.pText)
                     if (!compact()) { Spacer(Modifier.width(3.dp)); Text("Add", color = pal.pText, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1) }
