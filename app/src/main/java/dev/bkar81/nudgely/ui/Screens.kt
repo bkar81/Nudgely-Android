@@ -396,6 +396,7 @@ fun AgendaCard(st: UiState, a: Actions) {
                 Spacer(Modifier.width(10.dp))
                 Text(if (e.allDay) "All day" else Logic.fmtTime(e.start) + (if (e.end > 0) " \u2013 " + Logic.fmtTime(e.end) else ""), color = if (past) pal.muted else pal.text,
                     fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.widthIn(min = 120.dp))
+                Spacer(Modifier.width(10.dp))
                 Text(e.title + if (e.where.isNotEmpty()) " · " + e.where else "", color = if (past) pal.muted else pal.text, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
         }
