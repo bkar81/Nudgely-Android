@@ -362,7 +362,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
     }
     override fun placeHere(name: String) {
         val c = st.placeAsk ?: return
-        askLocation {
+        val fetch = {
             st.locBusy = true
             lifecycleScope.launch {
                 val loc = dev.bkar81.nudgely.places.Places.here(this@MainActivity)
@@ -371,7 +371,15 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
                 val p = dev.bkar81.nudgely.places.Places.addPlace(name, loc.latitude, loc.longitude)
                 st.placeAsk = null; placeSaved(c, p.id, false)
             }
+            Unit
         }
+        if (dev.bkar81.nudgely.places.Places.hasFine(this)) fetch() else withDisclosure { askLocation(fetch) }
+    }
+    private var disclosedAt = 0L
+    /** Play asks for Nudgely's own note about location before Android's location questions. */
+    private fun withDisclosure(go: () -> Unit) {
+        if (System.currentTimeMillis() - disclosedAt < 10 * 60_000L) { go(); return }
+        st.locAsk = { disclosedAt = System.currentTimeMillis(); go() }
     }
     override fun placeTyped(name: String, text: String) {
         val c = st.placeAsk ?: return
@@ -395,7 +403,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
     /** Shows the location note first (Play policy), then asks Android for location, then for "Allow all the time". */
     override fun turnOnPlaces() {
         if (dev.bkar81.nudgely.places.Places.ready(this)) { App.toast("Place reminders are on"); return }
-        st.locAsk = {
+        withDisclosure {
             askLocation {
                 if (dev.bkar81.nudgely.places.Places.hasBackground(this)) { Store.settings.placesOn = true; Store.saveSettings(); dev.bkar81.nudgely.places.Places.register(this, force = true); App.toast("Place reminders are on") }
                 else if (Build.VERSION.SDK_INT >= 29) bgLocLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
