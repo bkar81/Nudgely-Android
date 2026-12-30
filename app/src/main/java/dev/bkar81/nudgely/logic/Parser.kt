@@ -4,8 +4,8 @@ package dev.bkar81.nudgely.logic
 import java.util.Calendar
 import java.util.Locale
 
-data class Parsed(val title: String, val due: Long, val repeat: String?, val hadTime: Boolean, val hadDate: Boolean)
-sealed class Reply { object Done : Reply(); object Tomorrow : Reply(); object Delete : Reply(); data class Snooze(val minutes: Int?) : Reply() }
+data class Parsed(val title: String, val due: Long, val repeat: String?, val hadTime: Boolean, val hadDate: Boolean, val relative: Boolean = false)
+sealed class Reply { object Done : Reply(); object Tomorrow : Reply(); object Delete : Reply(); object Stop : Reply(); data class Snooze(val minutes: Int?) : Reply() }
 
 object Parser {
     private val NUM = mapOf("a" to 1, "an" to 1, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7,
@@ -63,6 +63,15 @@ object Parser {
 
         cut(Regex("^ (?:hey nudgely,? |ok nudgely,? )?(?:please )?(?:remind me (?:to |about |that i (?:have|need) to |that |of )?|nudge me (?:to |about )?|ping me (?:to |about )?|don't let me forget (?:to )?|don't forget (?:to )?|i (?:need|have|want|got) to |i should |tell me to |note:? |add )")) { true }
 
+        // "Every Sunday remind me to clean the fridge": the ask can come after the time words too
+        cut(Regex(" (?:please )?(?:remind|nudge|ping) me (?:to |about |of |that i (?:have|need) to |that )?")) { true }
+
+        cut(Regex(" every (?:other|alternate|second) day ")) { repeat = "2880m"; true }
+        cut(Regex(" every (\\d+|two|three|four|five|six|seven|ten|fifteen|twenty|thirty) (days?|weeks?) ")) { m ->
+            val n = num(g(m, 1)!!).toInt(); if (n < 1) return@cut false
+            repeat = "${n * (if (g(m, 2)!!.startsWith("w")) 10080 else 1440)}m"; true
+        }
+        cut(Regex(" every (?:fortnight|other week|alternate week|two weeks) ")) { repeat = "20160m"; true }
         cut(Regex(" (?:every ?day|daily)(?: at)? ")) { repeat = "daily"; true }
         cut(Regex(" every (?:week ?days?|weekday) ")) { repeat = "weekdays"; true }
         cut(Regex(" every $DAY_RE ")) { m -> repeat = "weekly"; date = nextDow(dayIndex(g(m, 1)!!), true); true }
@@ -172,7 +181,7 @@ object Parser {
             .replaceFirst(Regex("^\\s*(?:at|on|by)\\s+", RegexOption.IGNORE_CASE), "")
             .replaceFirst(Regex("[\\s,.;:!-]+$"), "").trim()
         if (title.isNotEmpty()) title = title[0].uppercase() + title.substring(1)
-        return Parsed(title.ifEmpty { raw }, due, repeat, hadTime, hadDate)
+        return Parsed(title.ifEmpty { raw }, due, repeat, hadTime, hadDate, rel != null)
     }
 
     fun nextRepeat(due: Long, repeat: String?, now: Long = System.currentTimeMillis()): Long? {
@@ -191,7 +200,9 @@ object Parser {
     }
 
     fun parseReply(text: String): Reply? {
-        val t = " " + text.lowercase(Locale.ROOT) + " "
+        val t = " " + text.lowercase(Locale.ROOT).replace(Regex("[,.!?]"), " ") + " "
+        if (Regex("^ *(no|nope|nah|not yet|not done|haven'?t|didn'?t|i haven'?t|i didn'?t|not now)\\b").containsMatchIn(t)) return Reply.Snooze(null)
+        if (Regex(" (stop asking|stop reminding|don'?t ask) ").containsMatchIn(t)) return Reply.Stop
         if (Regex(" (done|did it|finished|completed|yes|ok done|got it|mark (it )?done|tick) ").containsMatchIn(t)) return Reply.Done
         if (Regex(" (tomorrow|move to tomorrow) ").containsMatchIn(t)) return Reply.Tomorrow
         Regex(" (?:snooze|later|remind me again|again)?(?: (?:for|in|after))? $NUMW ?(minutes?|mins?|hours?|hrs?) ").find(t)?.let { m ->

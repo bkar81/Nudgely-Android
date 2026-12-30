@@ -31,6 +31,16 @@ class UiState {
     var events by mutableStateOf<List<DayEvent>?>(null)
     var eventsStale by mutableStateOf(false)
     val demoEvents = mutableStateListOf<DayEvent>()
+    // 1.0.1 secretary
+    var answer by mutableStateOf<dev.bkar81.nudgely.logic.Answer?>(null)
+    var asked by mutableStateOf("")
+    var answerHint by mutableStateOf("")
+    var placeAsk by mutableStateOf<dev.bkar81.nudgely.logic.Cmd.AtPlace?>(null)
+    var locBusy by mutableStateOf(false)
+    var locAsk by mutableStateOf<(() -> Unit)?>(null)
+    var voicePick by mutableStateOf(false)
+    var voiceSetup by mutableStateOf(false)
+    var signIn by mutableStateOf<dev.bkar81.nudgely.google.SignInProblem?>(null)
     var demo = false
 
     fun go(v: String) { view = v; query = "" }

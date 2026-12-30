@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.api.identity.Identity
 import dev.bkar81.nudgely.alerts.Alerts
@@ -79,7 +80,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-class MainActivity : ComponentActivity(), Actions, SettingsActions {
+class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.nudgely.ui.SecretaryActions {
     private val st = UiState()
     private var listener: Listener? = null
     private var afterMic: (() -> Unit)? = null
@@ -87,8 +88,23 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
     private val authLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
         try {
             val res = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(r.data)
-            if (Google.take(res)) afterConnect() else { SyncCtl.idle(this); App.toast("Google gave no access") }
-        } catch (e: Exception) { SyncCtl.idle(this); App.toast(if (r.resultCode == RESULT_CANCELED) "Sign-in was closed" else "Google sign-in failed: ${e.message}") }
+            if (Google.take(res)) afterConnect() else { SyncCtl.idle(this); st.signIn = dev.bkar81.nudgely.google.SignInError.explain(this, null, false) }
+        } catch (e: Exception) {
+            // show Google's own reason, not just "closed"
+            SyncCtl.idle(this); android.util.Log.w("Nudgely", "sign-in result ${r.resultCode}", e)
+            st.signIn = dev.bkar81.nudgely.google.SignInError.explain(this, e, r.resultCode == RESULT_CANCELED)
+        }
+    }
+    private var afterLoc: (() -> Unit)? = null
+    private val locLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r[Manifest.permission.ACCESS_FINE_LOCATION] == true || r[Manifest.permission.ACCESS_COARSE_LOCATION] == true) afterLoc?.invoke()
+        else App.toast("Location not allowed. Place reminders need it.")
+        afterLoc = null; Store.bump()
+    }
+    private val bgLocLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) { Store.settings.placesOn = true; Store.saveSettings(); dev.bkar81.nudgely.places.Places.register(this, force = true); App.toast("Place reminders are on") }
+        else App.toast("Place reminders need “Allow all the time”. You can change it in Android settings.")
+        Store.bump()
     }
     private val notifLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         Store.bump(); if (!ok) App.toast("Notifications not allowed. You can turn them on in Android settings.")
@@ -139,12 +155,21 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
         if (BuildConfig.DEBUG) Demo.handle(this, i, st)
         if (i.getBooleanExtra("new", false) || i.action == "dev.bkar81.nudgely.NEW") { st.go("home"); st.typing = true }
         i.getStringExtra("edit")?.let { id -> Store.byId(id)?.let { st.edit = it to false } }
+        if (i.getBooleanExtra("listen", false)) { i.removeExtra("listen"); st.go("home"); lifecycleScope.launch { delay(450); mic() } }
+        if (i.getBooleanExtra("brief", false)) { i.removeExtra("brief"); lifecycleScope.launch { delay(300); briefNow() } }
+        if (i.getBooleanExtra("wrap", false)) { i.removeExtra("wrap"); lifecycleScope.launch { delay(300); wrapNow() } }
     }
 
     override fun onResume() {
         super.onResume()
         Store.bump(); Alerts.fireDue(this)
         if (Google.wasConnected() && !st.demo) { SyncCtl.syncNow(this); loadDay() }
+        dev.bkar81.nudgely.widget.NudgelyWidget.update(this)
+        // morning briefing on the first open of the day (before noon)
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (Store.settings.briefMode == "open" && h in 4..11 && !dev.bkar81.nudgely.brief.Briefing.briefedToday() && !st.demo && Store.notes.isNotEmpty() && st.answer == null) {
+            dev.bkar81.nudgely.brief.Briefing.markBriefed(); lifecycleScope.launch { delay(900); briefNow() }
+        }
     }
 
     @Composable
@@ -161,6 +186,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
             }
         }
         LaunchedEffect(Unit) { while (true) { delay(10_000); Alerts.fireDue(this@MainActivity) } }
+        LaunchedEffect(Unit) { App.briefs.collect { w -> if (w == "brief") briefNow() else wrapNow() } }
         LaunchedEffect(Unit) {
             var k = 0
             while (true) { delay(30_000); Store.bump(); SyncCtl.idle(this@MainActivity); if (Google.wasConnected() && !st.demo) { SyncCtl.sync(this@MainActivity, false); if (++k % 10 == 0) loadDay() } }
@@ -192,6 +218,9 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
             }
         }
         EditSheet(st); CatSheet(st); ShareSheet(st); JoinDialog(st); ConfirmDialog(st)
+        dev.bkar81.nudgely.ui.AnswerSheet(st, this@MainActivity); dev.bkar81.nudgely.ui.PlaceAskSheet(st, this@MainActivity)
+        dev.bkar81.nudgely.ui.LocationDisclosure(st); dev.bkar81.nudgely.ui.VoicePickerSheet(st); dev.bkar81.nudgely.ui.VoiceSetupSheet(st, this@MainActivity)
+        dev.bkar81.nudgely.ui.SignInDialog(st)
         ListeningOverlay(st, if (st.view == "list") st.curList else null, onStop = { listener?.stop() ?: run { st.listening = false } },
             onCancel = { listener?.cancel(); listener = null; st.listening = false },
             onKeyboard = {
@@ -229,7 +258,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
     override fun submitTyped() = submit(false)
     private fun submit(fromVoice: Boolean) {
         val t = st.typed.trim(); if (t.isEmpty()) return
-        Parser.isQuery(t)?.let { q -> st.typed = ""; tellAgenda(q); return }
+        if (secretary(t, fromVoice)) { st.typed = ""; return }
         val n = Logic.addNote(t, if (st.view == "list") st.curList else null)
         st.typed = ""; afterAdd(n, fromVoice)
         if (st.view == "done") st.go(if (n.due == null) "lists" else if (n.due!! < Parser.sod(System.currentTimeMillis()) + 86_400_000L) "home" else "upcoming")
@@ -238,6 +267,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
     private fun submitList(fromVoice: Boolean) {
         val t = st.listInput.trim(); if (t.isEmpty()) return
         val l = Store.listById(st.curList); if (!Store.writable(l)) return
+        if (secretary(t, fromVoice)) { st.listInput = ""; return }
         val n = Logic.addNote(t, l!!.id); st.listInput = ""; afterAdd(n, fromVoice)
     }
     private fun afterAdd(n: Note, fromVoice: Boolean) {
@@ -245,19 +275,145 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
         App.toasts.tryEmit(Toast("Got it \u00b7 ${n.title} \u00b7 ${l.name} \u00b7 " + if (n.due == null) "note" else Logic.fmtWhen(n.due), undo = {
             if (Store.notes.remove(n)) { Store.addTombstone(n); App.changed() }
         }))
-        if (fromVoice) Voice.speak(if (n.due == null) "Okay. Added to ${l.name}." else "Okay. I\u2019ll remind you " + Logic.spokenWhen(n.due!!) + (if (l.def) "" else ", in ${l.name}") + ".")
+        if (fromVoice) Voice.speak(if (n.due == null) "Okay. Added to ${l.name}." else if (n.repeat != null) "Okay. " + Logic.repSpoken(n) + " at " + Logic.fmtTime(n.due!!) + ", I\u2019ll remind you to " + n.title.replaceFirstChar { it.lowercase() } + "."
+            else "Okay. I\u2019ll remind you " + Logic.spokenWhen(n.due!!) + (if (l.def) "" else ", in ${l.name}") + ".")
     }
 
-    private fun tellAgenda(whenS: String) {
+    // ---------- the secretary ----------
+    /** Questions, changes, briefings and place reminders. Returns false when it's something new to remember. */
+    private fun secretary(t: String, fromVoice: Boolean): Boolean {
+        when (val o = dev.bkar81.nudgely.logic.Assistant.handle(t)) {
+            is dev.bkar81.nudgely.logic.Out.Add -> return false
+            is dev.bkar81.nudgely.logic.Out.Show -> show(o.a, t, fromVoice)
+            is dev.bkar81.nudgely.logic.Out.Agenda -> lifecycleScope.launch {
+                val evs = if (o.c.days != 1) null else if (st.demo) st.demoEvents.toList().takeIf { o.c.dayStart == Parser.sod(System.currentTimeMillis()) }
+                    else if (Google.wasConnected() && Store.settings.showEvents) runCatching { Google.readDay(this@MainActivity, o.c.dayStart) }.getOrNull() else null
+                show(dev.bkar81.nudgely.logic.Assistant.agenda(o.c, evs), t, fromVoice)
+            }
+            is dev.bkar81.nudgely.logic.Out.AtPlace -> {
+                val p = dev.bkar81.nudgely.data.Extras.findPlace(o.c.place)
+                if (p != null) placeSaved(o.c, p.id, fromVoice) else { st.placeAsk = o.c; if (fromVoice) Voice.speak("Where is the ${o.c.place}? Tap I\u2019m there now, or paste a map link.") }
+            }
+            is dev.bkar81.nudgely.logic.Out.Brief -> briefNow(fromVoice)
+            is dev.bkar81.nudgely.logic.Out.Wrap -> wrapNow(fromVoice)
+        }
+        return true
+    }
+
+    private fun show(a: dev.bkar81.nudgely.logic.Answer, asked: String, speak: Boolean) {
+        if (a.toast) {
+            App.toasts.tryEmit(Toast(a.text, undo = a.undo))
+            if (speak) Voice.speak(a.say, force = true)
+            return
+        }
+        listener?.cancel(); listener = null
+        st.asked = asked; st.answerHint = ""; st.answer = a
+        Voice.speak(a.say, force = speak, after = { if (a.onYes != null && st.answer === a && Store.settings.listenReply) listenYesNo(a) })
+    }
+
+    private fun listenYesNo(a: dev.bkar81.nudgely.logic.Answer) {
+        if (!Voice.available(this) || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED || st.demo) return
+        st.answerHint = "Listening\u2026 say \u201cyes\u201d or \u201cno\u201d"
+        val l = Listener(this, onText = { st.answerHint = "\u201c$it\u201d" }, onEnd = { t ->
+            listener = null
+            if (st.answer !== a) return@Listener
+            when (dev.bkar81.nudgely.logic.Commands.yesNo(t)) {
+                true -> answerYes(); false -> answerNo()
+                null -> st.answerHint = if (t.isEmpty()) "" else "Sorry, tap a button instead."
+            }
+        }, onError = { listener = null; st.answerHint = "" })
+        listener = l; l.start(6_000)
+    }
+
+    override fun answerYes() {
+        val a = st.answer ?: return
+        listener?.cancel(); listener = null; Voice.stop(); st.answer = null
+        val msg = a.onYes?.invoke()
+        if (msg != null) { App.toast(msg); Voice.speak(msg + ".") }
+    }
+    override fun answerNo() { listener?.cancel(); listener = null; Voice.stop(); st.answer = null; st.answerHint = "" }
+    override fun replay() { st.answer?.let { Voice.speak(it.say, force = true) } }
+
+    override fun briefNow() = briefNow(true)
+    private fun briefNow(speak: Boolean) {
+        dev.bkar81.nudgely.brief.Briefing.markBriefed()
+        NotificationManagerCompat.from(this).cancel(dev.bkar81.nudgely.brief.Briefing.BRIEF_ID)
         lifecycleScope.launch {
-            val start = Parser.sod(System.currentTimeMillis()) + if (whenS == "tomorrow") 86_400_000L else 0
-            val evs = if (st.demo) st.demoEvents.toList() else if (Google.wasConnected()) runCatching { Google.readDay(this@MainActivity, start) }.getOrNull() else null
-            val msg = Logic.agendaText(evs, whenS)
-            App.toast(if (msg.length > 140) msg.take(137) + "\u2026" else msg)
-            Voice.speak(msg, force = true)
+            val evs = if (st.demo) st.demoEvents.toList() else if (Google.wasConnected() && Store.settings.showEvents) runCatching { Google.readDay(this@MainActivity, Parser.sod(System.currentTimeMillis())) }.getOrNull() else null
+            show(dev.bkar81.nudgely.brief.Briefing.morning(evs), "", speak)
         }
     }
-    override fun readDay() = tellAgenda("today")
+    override fun wrapNow() = wrapNow(true)
+    private fun wrapNow(speak: Boolean) {
+        dev.bkar81.nudgely.brief.Briefing.markWrapped()
+        NotificationManagerCompat.from(this).cancel(dev.bkar81.nudgely.brief.Briefing.WRAP_ID)
+        show(dev.bkar81.nudgely.brief.Briefing.evening(), "", speak)
+    }
+    override fun timesChanged() = dev.bkar81.nudgely.brief.Briefing.schedule(this)
+
+    // ---------- places ----------
+    private fun placeSaved(c: dev.bkar81.nudgely.logic.Cmd.AtPlace, placeId: String, speak: Boolean) {
+        val n = dev.bkar81.nudgely.logic.Assistant.addAtPlace(c, placeId)
+        val pname = dev.bkar81.nudgely.data.Extras.placeById(placeId)?.name ?: c.place
+        val msg = "Okay. I\u2019ll remind you to " + n.title.replaceFirstChar { it.lowercase() } + (if (c.leave) " when you leave the " else " when you reach the ") + pname + "."
+        App.toasts.tryEmit(Toast("Got it \u00b7 ${n.title} \u00b7 " + (if (c.leave) "leaving the " else "at the ") + pname, undo = { if (Store.notes.remove(n)) { dev.bkar81.nudgely.data.Extras.dropLink(n.id); Store.addTombstone(n); App.changed() } }))
+        if (speak) Voice.speak(msg)
+        if (!dev.bkar81.nudgely.places.Places.ready(this)) turnOnPlaces()
+    }
+    override fun placeHere(name: String) {
+        val c = st.placeAsk ?: return
+        askLocation {
+            st.locBusy = true
+            lifecycleScope.launch {
+                val loc = dev.bkar81.nudgely.places.Places.here(this@MainActivity)
+                st.locBusy = false
+                if (loc == null) { App.toast("I couldn\u2019t find where you are. Turn on location, or paste a map link."); return@launch }
+                val p = dev.bkar81.nudgely.places.Places.addPlace(name, loc.latitude, loc.longitude)
+                st.placeAsk = null; placeSaved(c, p.id, false)
+            }
+        }
+    }
+    override fun placeTyped(name: String, text: String) {
+        val c = st.placeAsk ?: return
+        val ll = dev.bkar81.nudgely.places.Places.parseLatLng(text) ?: run { App.toast("Paste a map link or two numbers like 12.9716, 77.5946"); return }
+        val p = dev.bkar81.nudgely.places.Places.addPlace(name, ll.first, ll.second)
+        st.placeAsk = null; placeSaved(c, p.id, false)
+    }
+    override fun skipPlace() {
+        val c = st.placeAsk ?: return; st.placeAsk = null
+        val n = Logic.addNote(c.title, null); n.due = null; n.nag = false; n.notes = (if (c.leave) "When you leave the " else "When you reach the ") + c.place; Logic.touch(n)
+        App.toast("Saved as a note. Add the place later by saying it again.")
+    }
+    override fun askLocation(after: () -> Unit) {
+        if (dev.bkar81.nudgely.places.Places.hasFine(this)) { after(); return }
+        afterLoc = after; locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
+    override fun askMic(after: () -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { after(); return }
+        afterMic = after; micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    /** Shows the location note first (Play policy), then asks Android for location, then for "Allow all the time". */
+    override fun turnOnPlaces() {
+        if (dev.bkar81.nudgely.places.Places.ready(this)) { App.toast("Place reminders are on"); return }
+        st.locAsk = {
+            askLocation {
+                if (dev.bkar81.nudgely.places.Places.hasBackground(this)) { Store.settings.placesOn = true; Store.saveSettings(); dev.bkar81.nudgely.places.Places.register(this, force = true); App.toast("Place reminders are on") }
+                else if (Build.VERSION.SDK_INT >= 29) bgLocLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            }
+        }
+    }
+    override fun turnOnPlacesFromToday() = turnOnPlaces()
+    override fun turnOffPlaces() { Store.settings.placesOn = false; Store.saveSettings(); dev.bkar81.nudgely.places.Places.register(this, force = true); App.toast("Place reminders are off") }
+    override fun openVoices() { st.voicePick = true }
+    override fun setupVoice() { st.voiceSetup = true }
+
+    override fun readDay() {
+        lifecycleScope.launch {
+            val start = Parser.sod(System.currentTimeMillis())
+            val evs = if (st.demo) st.demoEvents.toList() else if (Google.wasConnected() && Store.settings.showEvents) runCatching { Google.readDay(this@MainActivity, start) }.getOrNull() else null
+            show(dev.bkar81.nudgely.logic.Assistant.agenda(dev.bkar81.nudgely.logic.Cmd.Agenda(start, 1, "today"), evs), "", true)
+        }
+    }
 
     // ---------- Google ----------
     override fun connect() {
@@ -266,7 +422,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions {
             when (val r = Google.authorize(this@MainActivity)) {
                 is Google.Auth.Ok -> afterConnect()
                 is Google.Auth.NeedsUi -> authLauncher.launch(IntentSenderRequest.Builder(r.intent.intentSender).build())
-                is Google.Auth.Failed -> { SyncCtl.idle(this@MainActivity); App.toast("Could not connect Google: ${r.msg}") }
+                is Google.Auth.Failed -> { SyncCtl.idle(this@MainActivity); st.signIn = dev.bkar81.nudgely.google.SignInError.explain(this@MainActivity, r.e, false) }
             }
         }
     }

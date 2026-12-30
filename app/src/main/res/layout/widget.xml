@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nudgely · home screen widget · © BYK. All Rights Reserved. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center_vertical" android:padding="10dp" android:background="@drawable/widget_bg">
+    <FrameLayout android:id="@+id/w_mic" android:layout_width="52dp" android:layout_height="52dp" android:background="@drawable/widget_mic_bg"
+        android:contentDescription="Tap and speak to Nudgely" android:focusable="true" android:clickable="true">
+        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:src="@drawable/ic_widget_mic" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <LinearLayout android:id="@+id/w_body" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="6dp" android:clickable="true" android:focusable="true">
+        <TextView android:id="@+id/w_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="NEXT"
+            android:textColor="@color/w_accent" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" />
+        <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Buy a milk packet"
+            android:textColor="@color/w_text" android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="6:00 PM"
+            android:textColor="@color/w_muted" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <TextView android:id="@+id/w_count" android:layout_width="34dp" android:layout_height="34dp" android:gravity="center" android:background="@drawable/widget_count_bg"
+        android:text="3" android:textColor="@color/w_accent" android:textSize="14sp" android:textStyle="bold" android:contentDescription="Reminders left today" />
+</LinearLayout>

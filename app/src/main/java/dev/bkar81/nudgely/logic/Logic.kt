@@ -169,7 +169,18 @@ object Logic {
     fun repTxt(r: String?): String {
         if (r == null) return ""; REP[r]?.let { return it }
         val m = r.dropLast(1).toIntOrNull() ?: return r
+        if (m % 1440 == 0) { val d = m / 1440; return if (d % 7 == 0) "Every ${d / 7} weeks" else "Every $d days" }
         return "Every " + if (m % 60 != 0) "$m min" else "${m / 60} h"
+    }
+    /** "Every Sunday", "Every month on the 5th", "Every 2 days" */
+    fun repSpoken(n: Note): String {
+        val r = n.repeat ?: return ""; val d = n.due
+        return when {
+            r == "weekly" && d != null -> "Every " + SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(d))
+            r == "monthly" && d != null -> { val day = java.util.Calendar.getInstance().apply { timeInMillis = d }.get(java.util.Calendar.DAY_OF_MONTH); "Every month on the " + day + when { day in 11..13 -> "th"; day % 10 == 1 -> "st"; day % 10 == 2 -> "nd"; day % 10 == 3 -> "rd"; else -> "th" } }
+            r == "daily" -> "Every day"; r == "weekdays" -> "Every weekday"
+            else -> repTxt(r)
+        }
     }
     fun spokenWhen(t: Long): String {
         val m = Math.round((t - System.currentTimeMillis()) / MIN.toDouble())

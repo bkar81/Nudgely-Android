@@ -1,0 +1,4 @@
+<resources>
+    <color name="w_bg">#FF1E2230</color><color name="w_line">#FF2C3242</color><color name="w_text">#FFF3F1EE</color>
+    <color name="w_muted">#FFA9A8B4</color><color name="w_accent">#FFFFA65C</color><color name="w_soft">#FF3A2A22</color>
+</resources>

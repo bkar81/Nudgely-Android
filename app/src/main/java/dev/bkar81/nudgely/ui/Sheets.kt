@@ -120,6 +120,7 @@ fun EditSheet(st: UiState) {
     var rep by remember(n.id) { mutableStateOf(n.repeat ?: "") }
     var nag by remember(n.id) { mutableStateOf(n.nag) }
     var notes by remember(n.id) { mutableStateOf(n.notes) }
+    var voice by remember(n.id) { mutableStateOf(dev.bkar81.nudgely.data.Extras.voiceOf(n.id)) }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
     Sheet(close) {
@@ -146,11 +147,21 @@ fun EditSheet(st: UiState) {
                         color = pal.pText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
-            val reps = mutableListOf("" to "Never", "daily" to "Every day", "weekdays" to "Weekdays", "weekly" to "Every week", "monthly" to "Every month", "30m" to "Every 30 min", "60m" to "Every hour", "120m" to "Every 2 hours")
+            val reps = mutableListOf("" to "Never", "daily" to "Every day", "weekdays" to "Weekdays", "weekly" to "Every week", "monthly" to "Every month",
+                "2880m" to "Every 2 days", "20160m" to "Every 2 weeks", "30m" to "Every 30 min", "60m" to "Every hour", "120m" to "Every 2 hours")
             if (rep.isNotEmpty() && reps.none { it.first == rep }) reps.add(rep to Logic.repTxt(rep))
             Select("Repeat", reps, rep) { rep = it }
             Toggle("Nag me", "Ask again every ${s.nagMinutes} min until I tick it off", nag) { nag = it }
         }
+        dev.bkar81.nudgely.data.Extras.linkFor(n.id)?.let { k ->
+            val pl = dev.bkar81.nudgely.data.Extras.placeById(k.place)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(pal.pSoft).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ico("pin", 20.dp, pal.pText); Spacer(Modifier.width(8.dp))
+                Text((if (k.every) "Every time you " else "When you ") + (if (k.leave) "leave" else "reach") + " the " + (pl?.name ?: "place"), color = pal.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("Remove", Modifier.clip(RoundedCornerShape(10.dp)).clickable { dev.bkar81.nudgely.data.Extras.dropLink(n.id); dev.bkar81.nudgely.places.Places.register(App.ctx); Store.bump() }.padding(8.dp), color = pal.pText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+        VoiceSelect("Voice for this reminder", voice, withDefault = true) { voice = it }
         Field("Notes", notes, { notes = it }, "Optional details", singleLine = false)
         if (Store.sharedList(l0) && !isNew) whoLine(n)?.let { Text(it, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
         Spacer(Modifier.height(12.dp))
@@ -167,6 +178,7 @@ fun EditSheet(st: UiState) {
                 if (!has) { n.due = null; n.repeat = null; n.nag = false; n.lastAlert = null }
                 else { if (due != n.due) { n.due = due; n.lastAlert = null }; n.repeat = rep.ifEmpty { null }; n.nag = nag }
                 n.notes = notes.trim(); n.prio = prio
+                dev.bkar81.nudgely.data.Extras.setVoice(n.id, voice)
                 if (isNew) { n.list = list; n.order = Logic.maxOrder(list) + 1000; Store.notes.add(n); Logic.touch(n) }
                 else if (list != n.list) Logic.move(n, list) else Logic.touch(n)
                 close()

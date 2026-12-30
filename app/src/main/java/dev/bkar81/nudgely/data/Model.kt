@@ -109,12 +109,25 @@ class Settings(
     var rate: Float = 1f,
     var preferOffline: Boolean = true,
     var speakClosed: Boolean = true,
+    // 1.0.1 secretary
+    var briefMode: String = "open",      // open = first open in the morning, time = at briefHour:briefMin, off
+    var briefHour: Int = 8,
+    var briefMin: Int = 0,
+    var wrapOn: Boolean = true,
+    var wrapHour: Int = 21,
+    var wrapMin: Int = 0,
+    var followUps: Boolean = true,
+    var followMinutes: Int = 60,
+    var placesOn: Boolean = false,
+    var voice: String = "system",        // system = Android voice, k:<id> = natural voice, me = my own voice
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("defaultMinutes", defaultMinutes); put("nagMinutes", nagMinutes); put("nag", nag); put("googleNags", googleNags)
         put("readAloud", readAloud); put("listenReply", listenReply); put("lang", lang); put("theme", theme); put("name", name)
         put("morningHour", morningHour); put("showEvents", showEvents); put("fullScope", fullScope); put("autoSave", autoSave)
         put("rate", rate.toDouble()); put("preferOffline", preferOffline); put("speakClosed", speakClosed)
+        put("briefMode", briefMode); put("briefHour", briefHour); put("briefMin", briefMin); put("wrapOn", wrapOn); put("wrapHour", wrapHour); put("wrapMin", wrapMin)
+        put("followUps", followUps); put("followMinutes", followMinutes); put("placesOn", placesOn); put("voice", voice)
     }
 
     companion object {
@@ -126,6 +139,10 @@ class Settings(
             s.morningHour = j.optInt("morningHour", 9); s.showEvents = j.optBoolean("showEvents", true); s.fullScope = j.optBoolean("fullScope", false)
             s.autoSave = j.optBoolean("autoSave", true); s.rate = j.optDouble("rate", 1.0).toFloat(); s.preferOffline = j.optBoolean("preferOffline", true)
             s.speakClosed = j.optBoolean("speakClosed", true)
+            s.briefMode = j.optString("briefMode", "open"); s.briefHour = j.optInt("briefHour", 8); s.briefMin = j.optInt("briefMin", 0)
+            s.wrapOn = j.optBoolean("wrapOn", true); s.wrapHour = j.optInt("wrapHour", 21); s.wrapMin = j.optInt("wrapMin", 0)
+            s.followUps = j.optBoolean("followUps", true); s.followMinutes = j.optInt("followMinutes", 60); s.placesOn = j.optBoolean("placesOn", false)
+            s.voice = j.optString("voice", "system")
             return s
         }
     }

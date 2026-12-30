@@ -29,6 +29,16 @@ class App : Application() {
             override fun onActivityDestroyed(a: Activity) {}
         })
         Alarms.rescheduleAll(this)
+        dev.bkar81.nudgely.brief.Briefing.channel(this)
+        dev.bkar81.nudgely.brief.Briefing.schedule(this)
+        dev.bkar81.nudgely.data.Extras.tidy()
+        dev.bkar81.nudgely.places.Places.register(this, force = true)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // the voice engine holds a lot of memory: let it go when the app is in the background
+        if (level >= TRIM_MEMORY_UI_HIDDEN && visible == 0) dev.bkar81.nudgely.voice.Neural.release()
     }
 
     companion object {
@@ -36,6 +46,8 @@ class App : Application() {
         lateinit var ctx: Context
         var visible = 0
         val toasts = MutableSharedFlow<Toast>(extraBufferCapacity = 8)
+        /** "brief" / "wrap" when a briefing is due while the app is open */
+        val briefs = MutableSharedFlow<String>(extraBufferCapacity = 2)
         fun toast(msg: String, undo: (() -> Unit)? = null) { toasts.tryEmit(Toast(msg, undo)) }
 
         /** After any change: save, set the alarms again and sync soon. */
@@ -43,6 +55,10 @@ class App : Application() {
             Store.save()
             Alarms.rescheduleAll(ctx)
             SyncCtl.schedule(ctx)
+            dev.bkar81.nudgely.places.Places.register(ctx)
+            dev.bkar81.nudgely.widget.NudgelyWidget.update(ctx)
+            if (needsRender()) dev.bkar81.nudgely.voice.VoiceCache.render(ctx)
         }
+        private fun needsRender() = Store.settings.voice != "system" || Store.str("noteVoice")?.length ?: 0 > 2
     }
 }

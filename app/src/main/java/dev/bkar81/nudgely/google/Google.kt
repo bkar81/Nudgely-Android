@@ -56,7 +56,7 @@ object Google {
         AuthorizationRequest.builder().setRequestedScopes((if (Store.settings.fullScope) FULL else NARROW).map { Scope(it) }).build()
 
     /** Sealed answer of a sign-in try: done, or Google needs to show its consent screen. */
-    sealed class Auth { object Ok : Auth(); class NeedsUi(val intent: PendingIntent) : Auth(); class Failed(val msg: String) : Auth() }
+    sealed class Auth { object Ok : Auth(); class NeedsUi(val intent: PendingIntent) : Auth(); class Failed(val msg: String, val e: Throwable? = null) : Auth() }
 
     fun take(r: AuthorizationResult): Boolean {
         val tk = r.accessToken ?: return false
@@ -70,7 +70,7 @@ object Google {
         val r = Identity.getAuthorizationClient(ctx).authorize(request()).await()
         if (r.hasResolution()) { val pi = r.pendingIntent; if (pi != null) Auth.NeedsUi(pi) else Auth.Failed("Google sign-in needs your OK") }
         else if (take(r)) Auth.Ok else Auth.Failed("Google gave no access")
-    } catch (e: Exception) { Auth.Failed(e.message ?: "Google sign-in failed") }
+    } catch (e: Exception) { Auth.Failed(e.message ?: "Google sign-in failed", e) }
 
     /** A fresh token without showing anything, or null. */
     suspend fun token(ctx: Context): String? {

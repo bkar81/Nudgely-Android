@@ -1,7 +1,7 @@
 name: Build
 on:
   push:
-    branches: [main]
+    branches: [main, "v1.*"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,11 +15,16 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug, release APK and AAB
+      - name: Voice engine (sherpa-onnx 2.0.4 AAR, Apache 2.0)
+        run: |
+          mkdir -p app/libs
+          curl -sfL -o app/libs/sherpa-onnx-2.0.4.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
+          echo "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc  app/libs/sherpa-onnx-2.0.4.aar" | sha256sum -c
+      - name: Build debug, release APK and AAB, run unit tests
         run: |
           mkdir -p out
           set -o pipefail
-          ./gradlew --no-daemon assembleDebug assembleRelease bundleRelease 2>&1 | tee out/build-log.txt
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease bundleRelease 2>&1 | tee out/build-log.txt
       - name: Collect
         if: always()
         run: |
@@ -28,6 +33,7 @@ jobs:
           cp app/build/outputs/apk/release/*.apk out/ || true
           cp app/build/outputs/bundle/release/*.aab out/ || true
           cp app/build/outputs/mapping/release/mapping.txt out/ || true
+          mkdir -p out/tests && cp -r app/build/test-results/testDebugUnitTest/*.xml out/tests/ || true
           ls -la out
       - uses: actions/upload-artifact@v4
         if: always()

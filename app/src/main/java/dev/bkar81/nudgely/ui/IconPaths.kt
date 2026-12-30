@@ -4,6 +4,10 @@ package dev.bkar81.nudgely.ui
 internal class P(val d: String, val rot: Float, val fill: Boolean, val sw: Float)
 
 internal val ICON_PATHS: Map<String, List<P>> = mapOf(
+        "pin" to listOf(P("M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z", 0.0f, false, 2.0f), P("M9.5,10.0a2.5,2.5 0 1 0 5.0,0a2.5,2.5 0 1 0 -5.0,0z", 0.0f, false, 2.0f)),
+        "moon" to listOf(P("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", 0.0f, false, 2.0f)),
+        "play" to listOf(P("M8 5.5v13l10.5-6.5z", 0.0f, false, 2.0f)),
+        "wave" to listOf(P("M3 12h2M7 8v8M11 5v14M15 8v8M19 10.5v3", 0.0f, false, 2.0f)),
         "mic" to listOf(P("M12.0,3.0h0.0a3.0,3.0 0 0 1 3.0,3.0v5.0a3.0,3.0 0 0 1 -3.0,3.0h-0.0a3.0,3.0 0 0 1 -3.0,-3.0v-5.0a3.0,3.0 0 0 1 3.0,-3.0z", 0.0f, false, 2.0f), P("M5 11a7 7 0 0 0 14 0M12 18v3", 0.0f, false, 2.0f)),
         "send" to listOf(P("M5 12h13M13 6l6 6-6 6", 0.0f, false, 2.0f)),
         "check" to listOf(P("M5 12.5l4.5 4.5L19 7.5", 0.0f, false, 2.0f)),

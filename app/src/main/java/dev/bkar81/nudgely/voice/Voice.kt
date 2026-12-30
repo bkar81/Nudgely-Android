@@ -21,10 +21,12 @@ object Voice {
     private val main = Handler(Looper.getMainLooper())
     private var pending: Pair<String, (() -> Unit)?>? = null
     private val done = HashMap<String, () -> Unit>()
+    private var app: Context? = null
 
     private fun locale(): Locale = Locale.forLanguageTag(Store.settings.lang)
 
     fun init(ctx: Context) {
+        app = ctx.applicationContext
         if (tts != null) return
         tts = TextToSpeech(ctx.applicationContext) { st ->
             ready = st == TextToSpeech.SUCCESS
@@ -39,9 +41,21 @@ object Voice {
         }
     }
 
-    /** Speaks in the app. [after] runs when it has finished (or failed). */
-    fun speak(text: String, after: (() -> Unit)? = null, force: Boolean = false) {
+    /** Speaks in the app with [voice] (or the Settings voice). [after] runs when it has finished (or failed). */
+    fun speak(text: String, after: (() -> Unit)? = null, force: Boolean = false, voice: String? = null) {
         if (!Store.settings.readAloud && !force) { after?.let { main.post(it) }; return }
+        val ctx = app
+        val v = voice ?: Store.settings.voice
+        if (ctx != null && v != "system" && Neural.usable(ctx, v) &&
+            !(Neural.tooSlowLive(v) && text.length > 160 && VoiceCache.cached(ctx, v, text) == null)) {
+            tts?.stop()
+            Neural.speak(ctx, v, text, after = after, failed = { systemSpeak(text, after) })
+            return
+        }
+        systemSpeak(text, after)
+    }
+
+    private fun systemSpeak(text: String, after: (() -> Unit)?) {
         val t = tts
         if (t == null || !ready) { pending = text to after; return }
         t.language = locale(); t.setSpeechRate(Store.settings.rate)
@@ -49,13 +63,26 @@ object Voice {
         after?.let { done[id] = it; main.postDelayed({ done.remove(id)?.invoke() }, 15_000) }
         t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
     }
-    fun stop() { tts?.stop() }
+    fun stop() { tts?.stop(); Neural.stop() }
+
+    /** Speaks from the background (alarm): pre-made speech in the note's voice when there is some, else the Android voice. */
+    fun speakAlarm(ctx: Context, text: String, voice: String, finished: () -> Unit) {
+        val f = if (voice != "system") VoiceCache.cached(ctx, voice, text) else null
+        if (f == null) { speakOnce(ctx, text, finished = finished); return }
+        var over = false
+        val end = { if (!over) { over = true; finished() } }
+        main.postDelayed({ end() }, 9_500)
+        Neural.exec.execute {
+            runCatching { Thread.sleep(900); Neural.playFile(f, alarm = true) }.onFailure { main.post { speakOnce(ctx, text) { end() } }; return@execute }
+            main.post { end() }
+        }
+    }
 
     /** Speaks once from the background (alarm), then lets go of the engine. */
-    fun speakOnce(ctx: Context, text: String, finished: () -> Unit) {
+    fun speakOnce(ctx: Context, text: String, maxMs: Long = 9_000, finished: () -> Unit) {
         var e: TextToSpeech? = null; var over = false
         val end = { if (!over) { over = true; runCatching { e?.shutdown() }; finished() } }
-        main.postDelayed({ end() }, 9_000)
+        main.postDelayed({ end() }, maxMs)
         e = TextToSpeech(ctx) { st ->
             val x = e
             if (st != TextToSpeech.SUCCESS || x == null) { main.post { end() }; return@TextToSpeech }

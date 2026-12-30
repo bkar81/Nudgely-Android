@@ -73,6 +73,7 @@ interface Actions {
     fun askExact()
     fun submitTyped()
     fun submitList()
+    fun turnOnPlacesFromToday()
 }
 
 @Composable
@@ -236,6 +237,7 @@ fun TodayScreen(st: UiState, a: Actions) {
             if (today.isEmpty()) Nothing("All clear for today", "Tap the mic and say what you need to remember.")
             today.forEachIndexed { i, n -> if (i > 0) HorizontalDivider(color = pal.line); TodayRow(st, n) }
         }
+        PlacesCard(st) { a.turnOnPlacesFromToday() }
         if (Store.settings.showEvents) { Spacer(Modifier.height(14.dp)); AgendaCard(st, a) }
         Spacer(Modifier.height(20.dp))
     }
@@ -283,13 +285,12 @@ fun Preview(t0: String, listId: String?) {
     val t = t0.trim(); if (t.isEmpty()) return
     Store.rev.intValue
     Flow {
-        val q = Parser.isQuery(t)
-        if (q != null) { Pill("Read out my $q", "cal"); return@Flow }
+        dev.bkar81.nudgely.logic.Assistant.describe(t)?.let { d -> Pill(d, if (d.startsWith("Question")) "speaker" else if (d.startsWith("Place")) "pin" else if (d.startsWith("Change")) "edit" else "sun"); return@Flow }
         val r = Logic.understand(t, listId)
         Pill(r.title, Logic.iconFor(r.title)); Pill(Logic.fmtWhen(r.due), "clock")
         if (!(r.list.def && !r.voiceList)) Pill(r.list.name, if (Store.sharedList(r.list)) "people" else if (r.list.def) "lock" else "list")
         if (r.prio > 0) Pill(PRIO[r.prio] + " priority", "flag", "warn")
-        if (r.repeat != null) Pill(Logic.repTxt(r.repeat), "repeat", "grey")
+        if (r.repeat != null) Pill(if (r.due != null) Logic.repSpoken(Note(id = "p", title = r.title, due = r.due, repeat = r.repeat)) else Logic.repTxt(r.repeat), "repeat", "grey")
         if (r.due != null && !r.hadTime && !r.hadDate && r.repeat == null) Pill("in ${Store.settings.defaultMinutes} min (default)", "clock", "grey")
     }
 }

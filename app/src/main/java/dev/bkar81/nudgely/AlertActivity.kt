@@ -60,6 +60,7 @@ class AlertActivity : ComponentActivity() {
     private var hint by mutableStateOf("")
     private var listener: Listener? = null
     private var demo = false
+    private var follow by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,27 +74,27 @@ class AlertActivity : ComponentActivity() {
 
     private fun show(i: Intent?) {
         if (BuildConfig.DEBUG && i?.getStringExtra("demo") != null) {
-            demo = true; note = Logic.openToday().firstOrNull() ?: Store.notes.firstOrNull(); return
+            demo = true; follow = i.getStringExtra("demo") == "follow"; note = Logic.openToday().firstOrNull() ?: Store.notes.firstOrNull(); return
         }
         val n = i?.getStringExtra("id")?.let { Store.byId(it) }
         if (n == null || n.done) { next(); return }
         listener?.cancel(); listener = null; hint = ""
-        note = n; Alerts.queue.remove(n.id)
-        val l = Store.listOf(n)
-        val say = if (Store.canEdit(n)) "Reminder. " + n.title else "Reminder from ${l.name}. " + n.title
-        Voice.speak(say, after = { listen() })
+        note = n; Alerts.queue.remove(n.id); follow = n.id in Alerts.follow && Store.canEdit(n)
+        val say = if (follow) dev.bkar81.nudgely.voice.VoiceCache.followText(n) else dev.bkar81.nudgely.voice.VoiceCache.ringText(n)
+        Voice.speak(say, after = { listen() }, voice = dev.bkar81.nudgely.voice.VoiceCache.voiceFor(this, n))
     }
 
     private fun listen() {
         val n = note ?: return
         if (demo || !Store.canEdit(n) || !Store.settings.listenReply || !Voice.available(this) || isFinishing) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        hint = "Say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d\u2026"
+        hint = if (follow) "Say \u201cyes\u201d or \u201cnot yet\u201d\u2026" else "Say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d\u2026"
         val l = Listener(this, onText = { hint = "\u201c$it\u201d" }, onEnd = { t ->
             when (val r = Parser.parseReply(t)) {
                 null -> hint = if (t.isNotEmpty()) "Sorry, tap a button instead." else ""
                 is Reply.Done -> act("done"); is Reply.Tomorrow -> act("tomorrow"); is Reply.Delete -> act("delete")
-                is Reply.Snooze -> act("snooze", r.minutes)
+                is Reply.Stop -> act("stop")
+                is Reply.Snooze -> if (follow && r.minutes == null) act("notyet") else act("snooze", r.minutes)
             }
         }, onError = { hint = "" })
         listener = l; l.start(7_000)
@@ -128,16 +129,27 @@ class AlertActivity : ComponentActivity() {
                 CardBox(pad = 22.dp) {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         MascotImg(96.dp)
-                        Text(if (l.def) "You asked me to remember:" else "From the list ${l.name}:", color = pal.muted, fontSize = 15.sp, textAlign = TextAlign.Center)
+                        Text(if (follow) "Just checking:" else if (l.def) "You asked me to remember:" else "From the list ${l.name}:", color = pal.muted, fontSize = 15.sp, textAlign = TextAlign.Center)
                         Row(Modifier.padding(vertical = 12.dp).clip(RoundedCornerShape(18.dp)).background(pal.pSoft).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Ico(Logic.iconFor(n.title), 26.dp, pal.pText); Spacer(Modifier.width(10.dp))
-                            Text(n.title, color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(if (follow) dev.bkar81.nudgely.logic.Commands.followUp(n.title) else n.title, color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
                         }
                         Text((if (late) "Due " + Logic.relTxt(due) + " · " else "Now · ") + Logic.fmtTime(due) + (if (ro && n.by.isNotEmpty()) " · added by ${n.by}" else ""), color = if (late) pal.warn else pal.muted, fontSize = 14.sp)
                         if (n.notes.isNotEmpty()) Text(n.notes, color = pal.text, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                         Spacer(Modifier.height(16.dp))
                         if (ro) PrimaryBtn("Got it", "checkc", modifier = Modifier.fillMaxWidth()) { act("later") }
-                        else {
+                        else if (follow) {
+                            PrimaryBtn("Yes, done", "checkc", modifier = Modifier.fillMaxWidth()) { act("done") }
+                            Spacer(Modifier.height(8.dp))
+                            GhostBtn("Not yet", "snooze", modifier = Modifier.fillMaxWidth()) { act("notyet") }
+                            Spacer(Modifier.height(8.dp))
+                            GhostBtn("Move to tomorrow", "calm", modifier = Modifier.fillMaxWidth()) { act("tomorrow") }
+                            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                listOf("Stop asking" to "stop", "Edit" to "edit").forEach { (t, k) ->
+                                    Text(t, Modifier.clip(RoundedCornerShape(10.dp)).clickable { act(k) }.padding(horizontal = 12.dp, vertical = 8.dp), color = pal.pText, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else {
                             PrimaryBtn("Done", "checkc", modifier = Modifier.fillMaxWidth()) { act("done") }
                             Spacer(Modifier.height(8.dp))
                             GhostBtn("Snooze 10 min", "snooze", modifier = Modifier.fillMaxWidth()) { act("snooze", 10) }

@@ -23,6 +23,26 @@ adb shell input keyevent 4; sleep 1
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen today
 sleep 3; adb shell input swipe $((W*9/10)) $((H*3/4)) $((W*9/10)) $((H/6)) 700; sleep 1; adb shell input swipe $((W*9/10)) $((H*3/4)) $((W*9/10)) $((H*2/5)) 700
 shot today-notes 3
+
+# 1.0.1 secretary screens
+for s in answer agenda brief wrap placeask voices voicesetup signin locask; do
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen "$s"
+  shot "$s"
+done
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen places
+sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 600
+shot today-places 3
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen settings
+sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1
+shot settings-2 2
+adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1
+shot settings-3 2
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen follow
+shot follow
+adb shell input keyevent 4; sleep 1
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen widget
+shot widget
+adb shell input keyevent 4; sleep 1
 adb logcat -d -t 400 '*:E' > "shots/$NAME-errors.txt" || true
 ls -la shots
 
@@ -37,6 +57,45 @@ if [ "$NAME" = "normal" ]; then
   adb shell cmd statusbar expand-notifications; sleep 3
   adb exec-out screencap -p > "shots/$NAME-alarm-shade.png"
   adb shell cmd statusbar collapse
+fi
+
+# follow-up and place tests: notifications must say "Did you buy a milk packet?" and "You reached the Market"
+if [ "$NAME" = "normal" ]; then
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --ez testFollow true --es screen today
+  sleep 3; adb shell input keyevent 3; sleep 70
+  adb shell dumpsys notification --noredact | grep -A8 "pkg=$PKG" | head -60 > "shots/$NAME-follow-notification.txt" || true
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --ez testPlace true --es screen today
+  sleep 2; adb shell input keyevent 3; sleep 12
+  adb shell dumpsys notification --noredact | grep -B2 -A10 "Market" | head -60 > "shots/$NAME-place-notification.txt" || true
+  adb shell cmd statusbar expand-notifications; sleep 3
+  adb exec-out screencap -p > "shots/$NAME-follow-place-shade.png"
+  adb shell cmd statusbar collapse
+fi
+
+# real voice test: the app downloads both voice packs itself, then makes speech on the emulator
+if [ "$NAME" = "normal" ]; then
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGet kokoro --es screen voices
+  sleep 2; adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGet pocket
+  sleep 20; shot voices-downloading 1
+  for i in $(seq 1 60); do
+    a=$(adb shell run-as $PKG ls files/models/kokoro-int8-multi-lang-v1_0/.ok 2>/dev/null | tr -d '\r')
+    b=$(adb shell run-as $PKG ls files/models/sherpa-onnx-pocket-tts-int8-2026-01-26/.ok 2>/dev/null | tr -d '\r')
+    echo "wait $i: $a $b"; if [ -n "$a" ] && [ -n "$b" ]; then break; fi; sleep 10
+  done
+  adb shell run-as $PKG du -sh files/models > "shots/$NAME-voice-sizes.txt" 2>&1 || true
+  adb shell run-as $PKG ls -R files/models | head -40 >> "shots/$NAME-voice-sizes.txt" 2>&1 || true
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen voices
+  shot voices-ready 4
+  for v in k:3 k:16 k:21 k:26; do adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGen "$v"; sleep 40; done
+  # a sample voice from the Pocket TTS pack stands in for a person's recording
+  curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2 | tar xjf - --wildcards '*/test_wavs/bria.wav' && \
+    adb push sherpa-onnx-pocket-tts-int8-2026-01-26/test_wavs/bria.wav /data/local/tmp/bria.wav && \
+    adb shell run-as $PKG mkdir -p files/voice && adb shell "run-as $PKG sh -c 'cat /data/local/tmp/bria.wav > files/voice/me.wav'"
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGen me; sleep 60
+  adb exec-out run-as $PKG cat files/voicetest.txt > "shots/$NAME-voicetest.txt" || true
+  mkdir -p shots/wav
+  for f in $(adb shell run-as $PKG ls files/voicecache | tr -d '\r' | grep '^test_'); do adb exec-out run-as $PKG cat files/voicecache/$f > shots/wav/$f; done
+  adb logcat -d | grep -iE "sherpa|onnx|FATAL|AndroidRuntime" | tail -80 > "shots/$NAME-voice-log.txt" || true
 fi
 
 # smoke test of the shrunk release build (signed here with a throwaway key, only for this test)

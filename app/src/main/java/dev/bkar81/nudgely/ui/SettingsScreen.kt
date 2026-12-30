@@ -35,7 +35,11 @@ import dev.bkar81.nudgely.google.Google
 interface SettingsActions {
     fun connect(); fun disconnect(); fun syncNow(); fun askNotifications(); fun askExact(); fun testAlert(); fun testVoice()
     fun exportBackup(); fun importBackup(); fun clearDone(); fun voiceSettings()
+    fun turnOnPlaces(); fun turnOffPlaces(); fun openVoices(); fun setupVoice(); fun briefNow(); fun wrapNow(); fun timesChanged()
 }
+
+private fun hourName(h: Int) = when { h == 0 -> "12 AM"; h < 12 -> "$h AM"; h == 12 -> "12 PM"; else -> "${h - 12} PM" }
+private fun hm(h: Int, m: Int) = if (m == 0) hourName(h) else hourName(h).replace(" ", ":%02d ".format(m))
 
 @Composable
 private fun Guide(title: String, steps: List<String>) {
@@ -74,10 +78,18 @@ fun SettingsScreen(a: SettingsActions) {
             Select("Extra Google Calendar alerts if I ignore a note", listOf(0 to "None, one alert only", 1 to "1 extra alert", 2 to "2 extra alerts", 3 to "3 extra alerts"), s.googleNags) { v -> set { s.googleNags = v } }
             Text("These are for your PC and Google Calendar. On this phone, Nudgely rings by itself. If Google Calendar on this phone also pops up, turn off its notifications for the Nudgely calendars.", color = pal.muted, fontSize = 12.sp)
             Toggle("Use full calendar permission", "Only if connecting fails with the normal permission.", s.fullScope) { set { s.fullScope = it } }
+            val sha = remember { dev.bkar81.nudgely.google.SignInError.sha1(ctx) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("This install’s SHA-1", fontWeight = FontWeight.SemiBold, color = pal.text, fontSize = 14.sp)
+                    Text(sha, color = pal.muted, fontSize = 12.sp)
+                }
+                LinkBtn("Copy") { copy(ctx, sha, "SHA-1 copied") }
+            }
             Guide("How to set up Google (one time)", listOf(
                 "Open console.cloud.google.com on a computer and pick the Google Cloud project you made for Nudgely (the same one your PC uses).",
                 "Go to Clients (or Credentials) \u203a Create client \u203a type Android.",
-                "Package name: dev.bkar81.nudgely. SHA-1: the fingerprint in your keystore-info file. Press Create.",
+                "Package name: dev.bkar81.nudgely. SHA-1: the one shown just above (“This install’s SHA-1”). Press Create.",
                 "If you install Nudgely from the Play Store, make one more Android client with the SHA-1 from Play Console \u203a App integrity.",
                 "Under Audience \u203a Test users, make sure your Gmail is there.",
                 "Come back here and press Connect Google. Google may say it hasn\u2019t verified the app: press Continue and allow every box."))
@@ -103,6 +115,34 @@ fun SettingsScreen(a: SettingsActions) {
             Toggle("Nag new notes", "Keep asking until I tick it off", s.nag) { set { s.nag = it } }
             Toggle("Save as soon as I stop talking", "Off: check the text first, then press send", s.autoSave) { set { s.autoSave = it } }
         }
+        Section("Your secretary")
+        CardBox {
+            Select("Morning briefing", listOf("open" to "When I first open Nudgely (before noon)", "time" to "At a set time", "off" to "Off"), s.briefMode) { v -> set { s.briefMode = v }; a.timesChanged() }
+            if (s.briefMode == "time") Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Select("Hour", (5..11).map { it to hourName(it) }, s.briefHour, Modifier.weight(1f)) { v -> set { s.briefHour = v }; a.timesChanged() }
+                Select("Minute", listOf(0, 15, 30, 45).map { it to ":%02d".format(it) }, s.briefMin, Modifier.weight(1f)) { v -> set { s.briefMin = v }; a.timesChanged() }
+            }
+            Toggle("Evening wrap-up", "What got done, what’s left, and an offer to move it to tomorrow", s.wrapOn) { set { s.wrapOn = it }; a.timesChanged() }
+            if (s.wrapOn) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Select("Hour", (17..23).map { it to hourName(it) }, s.wrapHour, Modifier.weight(1f)) { v -> set { s.wrapHour = v }; a.timesChanged() }
+                Select("Minute", listOf(0, 15, 30, 45).map { it to ":%02d".format(it) }, s.wrapMin, Modifier.weight(1f)) { v -> set { s.wrapMin = v }; a.timesChanged() }
+            }
+            Toggle("Follow up after reminders", "Asks “Did you buy the milk?” until you say yes", s.followUps) { set { s.followUps = it }; Alarms.rescheduleAll(ctx) }
+            if (s.followUps) Select("Ask again after", listOf(15 to "15 min", 30 to "30 min", 60 to "1 hour", 120 to "2 hours", 180 to "3 hours"), s.followMinutes) { v -> set { s.followMinutes = v }; Alarms.rescheduleAll(ctx) }
+            Text("Reminders with “Nag me” on ask every ${s.nagMinutes} min instead.", color = pal.muted, fontSize = 12.sp)
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostBtn("Brief me now", "sun") { a.briefNow() }
+                GhostBtn("Wrap up now", "moon") { a.wrapNow() }
+            }
+        }
+        Section("Place reminders")
+        CardBox {
+            val ready = dev.bkar81.nudgely.places.Places.ready(ctx)
+            Toggle("Remind me at places", if (ready) "On. Android checks your saved places, even when the app is closed." else if (s.placesOn) "Needs location “Allow all the time”. Tap to fix." else "Off. Turn on to use “when I reach the market”.", s.placesOn && ready) {
+                if (it) a.turnOnPlaces() else a.turnOffPlaces()
+            }
+            PlacesList()
+        }
         Section("Alerts on this phone")
         CardBox {
             StatusRow("Notifications", if (Alerts.canNotify(ctx)) "On" else "Off. Reminders can\u2019t show.", if (Alerts.canNotify(ctx)) null else "Turn on") { a.askNotifications() }
@@ -113,6 +153,14 @@ fun SettingsScreen(a: SettingsActions) {
         }
         Section("Voice")
         CardBox {
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Speaking voice", fontWeight = FontWeight.SemiBold, color = pal.text, fontSize = 15.sp)
+                    Text(dev.bkar81.nudgely.voice.Neural.name(ctx, s.voice), color = pal.muted, fontSize = 13.sp)
+                }
+                PrimaryBtn("Choose", "speaker", small = true) { a.openVoices() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GhostBtn(if (dev.bkar81.nudgely.voice.Neural.hasMyVoice(ctx)) "Record my voice again" else "Set up my voice", "mic") { a.setupVoice() } }
             Toggle("Read reminders aloud", "Uses your phone\u2019s built-in voice", s.readAloud) { set { s.readAloud = it } }
             Toggle("Listen for my answer", "On the alert screen, say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d", s.listenReply) { set { s.listenReply = it } }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -140,6 +188,7 @@ fun SettingsScreen(a: SettingsActions) {
             MascotImg(64.dp)
             Text("Nudgely ${App.VERSION}", fontWeight = FontWeight.Bold, color = pal.text)
             Text("Made by BYK \u00b7 All Rights Reserved", color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Natural voices: Kokoro v1.0 by hexgrad (Apache 2.0). My voice: Pocket TTS by Kyutai (CC BY 4.0). Speech engine: sherpa-onnx (Apache 2.0).", color = pal.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp))
             Text("Ask for permission to reuse: bkar.dev@gmail.com", color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }

@@ -2,4 +2,5 @@
     <string name="app_name">Nudgely</string>
     <string name="new_note">New note</string>
     <string name="new_note_long">Add a reminder or note</string>
+    <string name="widget_desc">Tap the mic to speak. Shows your next reminder.</string>
 </resources>

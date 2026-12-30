@@ -19,7 +19,35 @@ object Demo {
             Store.notes.add(Note(id = "alarmtest", title = "Take the clothes off the line", due = now + 40_000, nag = true, list = "me", dirty = false))
             App.changed()
         }
-        if (i.getStringExtra("screen") != null) { st.edit = null; st.listening = false; st.share = null; st.catEdit = null; st.catNew = false }
+        if (i.getBooleanExtra("testFollow", false)) {
+            // a reminder that rang 2 hours ago and was not ticked: the follow-up must ask "Did you…?"
+            val now = System.currentTimeMillis()
+            Store.notes.add(Note(id = "followtest", title = "Buy a milk packet", due = now - 3 * 3_600_000L, nag = false, list = "me", dirty = false, lastAlert = now - 2 * 3_600_000L))
+            Store.settings.followUps = true; Store.settings.followMinutes = 60; Store.saveSettings()
+            App.changed()
+        }
+        if (i.getBooleanExtra("testPlace", false)) {
+            val p = dev.bkar81.nudgely.places.Places.addPlace("Market", 12.9716, 77.5946)
+            val n = dev.bkar81.nudgely.logic.Assistant.addAtPlace(dev.bkar81.nudgely.logic.Cmd.AtPlace("Buy vegetables", "market", false, false), p.id)
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ dev.bkar81.nudgely.places.Places.arrived(a.applicationContext, p.id, false) }, 4_000)
+            n.dirty = false
+        }
+        i.getStringExtra("voiceGet")?.let { id -> dev.bkar81.nudgely.voice.Models.download(a, dev.bkar81.nudgely.voice.Models.byId(id)) }
+        i.getStringExtra("voiceGen")?.let { v ->
+            // makes test speech into files/voicecache/test_<voice>.wav and writes how long it took
+            dev.bkar81.nudgely.voice.Neural.exec.execute {
+                val out = java.io.File(a.filesDir, "voicetest.txt")
+                runCatching {
+                    val t0 = System.currentTimeMillis()
+                    val (s0, sr) = dev.bkar81.nudgely.voice.Neural.generate(a, v, "Good morning! You have three reminders today. The dentist is at 5:30 PM, and don't forget the milk packet.")
+                    val ms = System.currentTimeMillis() - t0
+                    dev.bkar81.nudgely.voice.Wav.write(java.io.File(a.filesDir, "voicecache/test_" + v.replace(':', '_') + ".wav"), s0, sr)
+                    out.appendText("$v ok samples=${s0.size} sr=$sr secs=${"%.2f".format(s0.size / sr.toDouble())} took_ms=$ms\n")
+                }.onFailure { out.appendText("$v FAIL ${it.javaClass.simpleName}: ${it.message}\n") }
+            }
+        }
+        if (i.getStringExtra("screen") != null) { st.edit = null; st.listening = false; st.share = null; st.catEdit = null; st.catNew = false
+            st.answer = null; st.placeAsk = null; st.voicePick = false; st.voiceSetup = false; st.signIn = null; st.locAsk = null }
         when (val s = i.getStringExtra("screen")) {
             null -> {}
             "today" -> st.go("home")
@@ -28,8 +56,29 @@ object Demo {
             "listening" -> { st.go("home"); st.heard = "Remind me to call the bank tomorrow at 11"; st.listening = true }
             "edit" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { st.edit = it to false } }
             "alert" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "first"))
+            "follow" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "follow"))
+            "answer" -> { st.go("home"); st.asked = "Anything pending in shopping?"; st.answer = dev.bkar81.nudgely.logic.Assistant.pending("shopping list") }
+            "agenda" -> { st.go("home"); st.asked = "What do I have tomorrow?"; st.answer = dev.bkar81.nudgely.logic.Assistant.agenda(dev.bkar81.nudgely.logic.Cmd.Agenda(Parser.addDays(Parser.sod(System.currentTimeMillis()), 1), 1, "tomorrow"), null) }
+            "brief" -> { st.go("home"); st.asked = ""; st.answer = dev.bkar81.nudgely.brief.Briefing.morning(st.demoEvents.toList()) }
+            "wrap" -> { st.go("home"); st.asked = ""; st.answer = dev.bkar81.nudgely.brief.Briefing.evening() }
+            "placeask" -> { st.go("home"); st.placeAsk = dev.bkar81.nudgely.logic.Cmd.AtPlace("Buy vegetables", "market", false, false) }
+            "places" -> { places(); st.go("home") }
+            "locask" -> { st.go("settings"); st.locAsk = {} }
+            "voices" -> { st.go("settings"); st.voicePick = true }
+            "voicesetup" -> { st.go("settings"); st.voiceSetup = true }
+            "signin" -> { st.go("settings"); st.signIn = dev.bkar81.nudgely.google.SignInError.explain(a,
+                com.google.android.gms.common.api.ApiException(com.google.android.gms.common.api.Status(10)), false) }
+            "widget" -> a.startActivity(Intent().setClassName(a, "dev.bkar81.nudgely.WidgetPreviewActivity"))
             else -> st.go(s)
         }
+    }
+
+    private fun places() {
+        if (dev.bkar81.nudgely.data.Extras.places().isNotEmpty()) return
+        val m = dev.bkar81.nudgely.places.Places.addPlace("Market", 12.9716, 77.5946); val o = dev.bkar81.nudgely.places.Places.addPlace("Office", 12.9352, 77.6245)
+        dev.bkar81.nudgely.logic.Assistant.addAtPlace(dev.bkar81.nudgely.logic.Cmd.AtPlace("Buy vegetables", "market", false, false), m.id).dirty = false
+        dev.bkar81.nudgely.logic.Assistant.addAtPlace(dev.bkar81.nudgely.logic.Cmd.AtPlace("Switch off the AC", "office", true, false), o.id).dirty = false
+        Store.save()
     }
 
     private fun events(st: UiState) {
