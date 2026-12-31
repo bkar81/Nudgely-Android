@@ -279,7 +279,7 @@ fun VoicePickerSheet(st: UiState) {
         Text("This voice reads reminders, answers and briefings. Each reminder can also have its own voice: open it and pick one.", color = pal.muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         row("system", "Android voice", "Built into the phone. Always works.")
-        Section("My voice")
+        if (Neural.MY_VOICE_ON) { Section("My voice")
         if (Neural.hasMyVoice(ctx)) {
             row("me", "My voice", "Made from your recording")
             Row {
@@ -289,7 +289,7 @@ fun VoicePickerSheet(st: UiState) {
                         "my-voice-test.wav" to File(VoiceCache.dir(ctx), "sample_me.wav")), "Send my voice recording")
                 }
             }
-        } else GhostBtn("Set up my voice", "mic") { st.voicePick = false; st.voiceSetup = true }
+        } else GhostBtn("Set up my voice", "mic") { st.voicePick = false; st.voiceSetup = true } }
         Section("Natural voices (${Models.VOICES.size})")
         if (!Models.ready(ctx, Models.KOKORO)) {
             Text("Very natural English voices that run on the phone, even offline.", color = pal.muted, fontSize = 13.sp)
@@ -302,14 +302,14 @@ fun VoicePickerSheet(st: UiState) {
             }
             Neural.speed("kokoro")?.let { r -> if (r > 2.5) Text("This phone makes natural speech slowly, so long answers use the Android voice. Reminders still ring in your chosen voice.", color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
-        Text("Voices: ${Models.KOKORO.credit}. My voice: ${Models.POCKET.credit}. Speech engine: sherpa-onnx, Apache 2.0.", color = pal.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
+        Text("Voices: ${Models.KOKORO.credit}. Speech engine: sherpa-onnx, Apache 2.0.", color = pal.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
     }
 }
 
 /** Record once, hear a test sentence in your own voice, then decide. */
 @Composable
 fun VoiceSetupSheet(st: UiState, a: SecretaryActions) {
-    if (!st.voiceSetup) return
+    if (!st.voiceSetup || !Neural.MY_VOICE_ON) return
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     Store.rev.intValue
     val rec = remember { VoiceRecorder(ctx) }

@@ -160,7 +160,7 @@ fun SettingsScreen(a: SettingsActions) {
                 }
                 PrimaryBtn("Choose", "speaker", small = true) { a.openVoices() }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GhostBtn(if (dev.bkar81.nudgely.voice.Neural.hasMyVoice(ctx)) "Record my voice again" else "Set up my voice", "mic") { a.setupVoice() } }
+            if (dev.bkar81.nudgely.voice.Neural.MY_VOICE_ON) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GhostBtn(if (dev.bkar81.nudgely.voice.Neural.hasMyVoice(ctx)) "Record my voice again" else "Set up my voice", "mic") { a.setupVoice() } }
             Toggle("Read reminders aloud", "Uses your phone\u2019s built-in voice", s.readAloud) { set { s.readAloud = it } }
             Toggle("Listen for my answer", "On the alert screen, say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d", s.listenReply) { set { s.listenReply = it } }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -188,7 +188,7 @@ fun SettingsScreen(a: SettingsActions) {
             MascotImg(64.dp)
             Text("Nudgely ${App.VERSION}", fontWeight = FontWeight.Bold, color = pal.text)
             Text("Made by BYK \u00b7 All Rights Reserved", color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
-            Text("Natural voices: Kokoro v1.0 by hexgrad (Apache 2.0). My voice: Pocket TTS by Kyutai (CC BY 4.0). Speech engine: sherpa-onnx (Apache 2.0).", color = pal.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp))
+            Text("Natural voices: Kokoro v1.0 by hexgrad (Apache 2.0). Speech engine: sherpa-onnx (Apache 2.0).", color = pal.muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp))
             Text("Ask for permission to reuse: bkar.dev@gmail.com", color = pal.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }

@@ -35,8 +35,9 @@ object VoiceCache {
 
     /** The voice a note speaks with: its own choice, or the Settings voice. Falls back to the Android voice. */
     fun voiceFor(ctx: Context, n: Note?): String {
-        val v = n?.let { Extras.voiceOf(it.id) }?.ifEmpty { null } ?: Store.settings.voice
-        return if (v != "system" && Neural.usable(ctx, v)) v else "system"
+        // the reminder's own voice, else the Settings voice, else the Android voice
+        val own = n?.let { Extras.voiceOf(it.id) }?.ifEmpty { null }
+        return listOfNotNull(own, Store.settings.voice).firstOrNull { it == "system" || Neural.usable(ctx, it) } ?: "system"
     }
 
     /** What a note says when it rings, and when Nudgely follows up. */

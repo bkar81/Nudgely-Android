@@ -213,7 +213,20 @@ object Neural {
         if (uris.size == 1) i.putExtra(Intent.EXTRA_STREAM, uris[0]) else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
         ctx.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-    fun hasMyVoice(ctx: Context) = myVoiceFile(ctx).exists() && Models.ready(ctx, Models.POCKET)
+    /** My voice (a copy of the person's own voice) is left out of this version: on a phone microphone the copy didn't sound like them. */
+    const val MY_VOICE_ON = false
+    fun hasMyVoice(ctx: Context) = MY_VOICE_ON && myVoiceFile(ctx).exists() && Models.ready(ctx, Models.POCKET)
+
+    /** With My voice left out, removes what an earlier test copy left behind: the voice pack, the recording and its audio. */
+    fun dropMyVoice(ctx: Context) {
+        if (MY_VOICE_ON) return
+        if (Store.settings.voice == "me") { Store.settings.voice = "system"; Store.saveSettings() }
+        runCatching {
+            Models.dir(ctx, Models.POCKET).takeIf { it.exists() }?.deleteRecursively()
+            File(ctx.filesDir, "voice").takeIf { it.exists() }?.deleteRecursively()
+            VoiceCache.dir(ctx).listFiles()?.forEach { if (it.name.startsWith("sample_me") || it.name.startsWith("test_me")) it.delete() }
+        }
+    }
 
     /** Can this voice id speak right now? "system" always can. */
     fun usable(ctx: Context, v: String): Boolean = when {
