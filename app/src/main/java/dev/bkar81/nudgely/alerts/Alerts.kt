@@ -67,7 +67,8 @@ object Alerts {
         }
         if (out.isEmpty()) return out
         Store.save()
-        out.forEach { notify(ctx, it); if (it.id !in queue) queue.addLast(it.id) }
+        // the "in 30 minutes" notice makes way for the real alert
+        out.forEach { NotificationManagerCompat.from(ctx).cancel(("e" + it.id).hashCode()); notify(ctx, it); if (it.id !in queue) queue.addLast(it.id) }
         if (App.visible > 0) {
             ctx.startActivity(Intent(ctx, AlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("id", out.first().id))
         }
