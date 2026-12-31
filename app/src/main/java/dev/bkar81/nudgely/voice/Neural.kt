@@ -197,6 +197,22 @@ object Neural {
     private val main = Handler(Looper.getMainLooper())
 
     fun myVoiceFile(ctx: Context) = File(ctx.filesDir, "voice/me.wav")
+    /** The whole recording, kept so the person can send it to us if their voice sounds wrong. */
+    fun myRecordingFile(ctx: Context) = File(ctx.filesDir, "voice/me-full.wav")
+
+    /** Opens the share sheet with copies of [files] (name to file), e.g. to send us a recording that sounds wrong. */
+    fun share(ctx: Context, files: List<Pair<String, File>>, title: String) {
+        val dir = File(ctx.cacheDir, "share"); dir.deleteRecursively(); dir.mkdirs()
+        val uris = ArrayList<Uri>()
+        for ((name, f) in files) if (f.exists()) {
+            val c = File(dir, name); f.copyTo(c, overwrite = true)
+            uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".share", c))
+        }
+        if (uris.isEmpty()) { App.toast("Nothing to share yet"); return }
+        val i = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).setType("audio/wav").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (uris.size == 1) i.putExtra(Intent.EXTRA_STREAM, uris[0]) else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        ctx.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
     fun hasMyVoice(ctx: Context) = myVoiceFile(ctx).exists() && Models.ready(ctx, Models.POCKET)
 
     /** Can this voice id speak right now? "system" always can. */
@@ -246,7 +262,8 @@ object Neural {
 
     /** Makes speech for [text]. [onChunk] gets audio as it is made; return false to stop. Call off the main thread. */
     fun generate(ctx: Context, v: String, text0: String, onChunk: ((FloatArray) -> Boolean)? = null, refOverride: Pair<FloatArray, Int>? = null): Pair<FloatArray, Int> = synchronized(lock) {
-        val text = SpeechText.prepare(text0)
+        // my voice: a leading pause makes the copied voice say the first word (it dropped it about 4 times in 10 without)
+        val text = (if (v == "me") ", " else "") + SpeechText.prepare(text0)
         if (v != "me") {
             // words the voice doesn't know (names, plurals) get a pronunciation in the extra word list; the engine then reloads it
             val gb = Models.voice(v)?.british == true
@@ -275,34 +292,44 @@ object Neural {
     fun tooSlowLive(v: String): Boolean = (speed(if (v == "me") "pocket" else "kokoro") ?: 0.0) > 2.5
 
     // ---- live speech in the app ----
-    private val stopFlag = AtomicBoolean(false)
+    // Each new sound gets a number. stop() moves the number on, so an old stop can never cut off a new sound.
+    private val playNo = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var track: AudioTrack? = null
+    /** What the last sound did, for tests and the error message: frames sent, frames the speaker played. */
+    @Volatile var lastPlay: Pair<Int, Int> = 0 to 0; private set
 
     /** Speaks [text] with [v]. Calls [after] when done; [failed] if the voice can't speak (the caller then uses the Android voice). */
     fun speak(ctx: Context, v: String, text: String, alarm: Boolean = false, after: (() -> Unit)?, failed: () -> Unit) {
-        stop()
-        val myStop = AtomicBoolean(false); stopFlag.set(false)
+        val no = begin()
         exec.execute {
             var ok = true
             try {
-                VoiceCache.cached(ctx, v, text)?.let { f -> playFile(f, alarm, myStop); return@execute }
-                var tr: AudioTrack? = null
-                for (s in SpeechText.sentences(text)) {
-                    if (stopFlag.get()) break
-                    generate(ctx, v, s, onChunk = { a ->
-                        if (stopFlag.get()) false else {
-                            val t = tr ?: newTrack(24_000, alarm).also { tr = it; track = it; it.play() }
-                            t.write(a, 0, a.size, AudioTrack.WRITE_BLOCKING); true
-                        }
-                    })
+                val f = VoiceCache.cached(ctx, v, text)
+                if (f != null) { val (a, sr) = Wav.read(f); playNow(a, sr, alarm, no) }
+                else {
+                    var tr: AudioTrack? = null; var sent = 0
+                    for (s in SpeechText.sentences(text)) {
+                        if (playNo.get() != no) break
+                        generate(ctx, v, s, onChunk = { a ->
+                            if (playNo.get() != no) false else {
+                                val t = tr ?: newTrack(24_000, alarm).also { tr = it; track = it; it.play() }
+                                t.write(a, 0, a.size, AudioTrack.WRITE_BLOCKING); sent += a.size; true
+                            }
+                        })
+                    }
+                    tr?.let { finish(it, sent, no) }
                 }
-                tr?.let { finish(it) }
-            } catch (e: Throwable) { ok = false }
+            } catch (e: Throwable) { ok = false; lastError = e.message ?: e.javaClass.simpleName }
             finally { track = null; main.post { if (ok) after?.invoke() else failed() } }
         }
     }
 
-    fun stop() { stopFlag.set(true); runCatching { track?.pause(); track?.flush() } }
+    @Volatile var lastError = ""
+
+    /** Stops what is playing now and returns the number for the next sound. */
+    private fun begin(): Int { val no = playNo.incrementAndGet(); runCatching { track?.pause(); track?.flush() }; return no }
+
+    fun stop() { playNo.incrementAndGet(); runCatching { track?.pause(); track?.flush() } }
 
     private fun newTrack(sr: Int, alarm: Boolean): AudioTrack = AudioTrack.Builder()
         .setAudioAttributes(AudioAttributes.Builder().setUsage(if (alarm) AudioAttributes.USAGE_NOTIFICATION_EVENT else AudioAttributes.USAGE_ASSISTANT)
@@ -310,26 +337,34 @@ object Neural {
         .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
         .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), sr * 4 / 2)).build()
 
-    private fun finish(t: AudioTrack) {
-        // let the last bit play out, then let go
-        val end = System.currentTimeMillis() + 8_000
-        runCatching { t.stop() }
-        while (t.playState == AudioTrack.PLAYSTATE_PLAYING && System.currentTimeMillis() < end && !stopFlag.get()) Thread.sleep(50)
-        runCatching { t.release() }
+    /** Waits until the speaker has played every frame that was sent (the end of a sentence was being cut), then lets go. */
+    private fun finish(t: AudioTrack, sent: Int, no: Int) {
+        val sr = t.sampleRate.coerceAtLeast(8000)
+        val end = System.currentTimeMillis() + 3_000 + sent * 1000L / sr
+        var last = -1; var still = 0
+        while (playNo.get() == no && System.currentTimeMillis() < end) {
+            val h = runCatching { t.playbackHeadPosition }.getOrDefault(sent)
+            if (h >= sent) break
+            if (h == last) { if (++still > 40) break } else { still = 0; last = h }   // 2 s with no progress: the output is stuck
+            Thread.sleep(50)
+        }
+        lastPlay = sent to runCatching { t.playbackHeadPosition }.getOrDefault(0)
+        runCatching { t.stop() }; runCatching { t.release() }
     }
 
     /** Plays a saved speech file and blocks until it ends (call off the main thread). */
-    fun playFile(f: File, alarm: Boolean, stopAlso: AtomicBoolean? = null) {
-        val (a, sr) = Wav.read(f)
-        play(a, sr, alarm)
-    }
+    fun playFile(f: File, alarm: Boolean) { val (a, sr) = Wav.read(f); play(a, sr, alarm) }
 
-    /** Plays audio and blocks until it ends (call off the main thread). */
-    fun play(a: FloatArray, sr: Int, alarm: Boolean) {
-        if (alarm) stopFlag.set(false)
+    /** Plays audio and blocks until it ends (call off the main thread). Stops what was playing before. */
+    fun play(a: FloatArray, sr: Int, alarm: Boolean) = playNow(a, sr, alarm, begin())
+
+    private fun playNow(a: FloatArray, sr: Int, alarm: Boolean, no: Int) {
         val t = newTrack(sr, alarm); track = t
-        try { t.play(); var i = 0; while (i < a.size && !stopFlag.get()) { val n = minOf(4096, a.size - i); t.write(a, i, n, AudioTrack.WRITE_BLOCKING); i += n }; finish(t) }
-        finally { track = null }
+        try {
+            t.play(); var i = 0
+            while (i < a.size && playNo.get() == no) { val n = minOf(4096, a.size - i); val w = t.write(a, i, n, AudioTrack.WRITE_BLOCKING); if (w <= 0) break; i += w }
+            finish(t, i, no)
+        } finally { if (track === t) track = null }
     }
 }
 

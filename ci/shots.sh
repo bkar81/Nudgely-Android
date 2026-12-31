@@ -90,8 +90,14 @@ if [ "$NAME" = "normal" ]; then
   # a sample voice from the Pocket TTS pack stands in for a person's recording
   curl -sfL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2 | tar xjf - --wildcards '*/test_wavs/bria.wav' && \
     adb push sherpa-onnx-pocket-tts-int8-2026-01-26/test_wavs/bria.wav /data/local/tmp/bria.wav && \
-    adb shell run-as $PKG mkdir -p files/voice && adb shell "run-as $PKG sh -c 'cat /data/local/tmp/bria.wav > files/voice/me.wav'"
+    adb shell run-as $PKG mkdir -p files/voice && adb shell "run-as $PKG sh -c 'cat /data/local/tmp/bria.wav > files/voice/raw.wav'"
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --ez voiceRef true; sleep 10
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGen me; sleep 60
+  # sound must reach the speaker: play twice after a stop, like the Play button
+  for v in k:3 me; do adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voicePlay "$v"; sleep 30; done
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceAlarm me; sleep 60
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceAlarm k:3; sleep 50
+  adb exec-out run-as $PKG cat files/voice/me.wav > "shots/$NAME-me-part.wav" || true
   adb exec-out run-as $PKG cat files/voicetest.txt > "shots/$NAME-voicetest.txt" || true
   adb exec-out run-as $PKG cat files/models/kokoro-int8-multi-lang-v1_0/lexicon-extra-us.txt > "shots/$NAME-extra-words.txt" || true
   mkdir -p shots/wav

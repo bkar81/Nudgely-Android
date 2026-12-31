@@ -71,7 +71,9 @@ object Voice {
         if (f == null) { speakOnce(ctx, text, finished = finished); return }
         var over = false
         val end = { if (!over) { over = true; finished() } }
-        main.postDelayed({ end() }, 9_500)
+        // wait for the whole recording (a fixed 9.5 s cap cut longer reminders short)
+        val secs = ((f.length() - 44).coerceAtLeast(0) / 2.0 / 24_000).coerceAtMost(60.0)
+        main.postDelayed({ end() }, 4_000L + (secs * 1000).toLong())
         Neural.exec.execute {
             runCatching { Thread.sleep(900); Neural.playFile(f, alarm = true) }.onFailure { main.post { speakOnce(ctx, text) { end() } }; return@execute }
             main.post { end() }

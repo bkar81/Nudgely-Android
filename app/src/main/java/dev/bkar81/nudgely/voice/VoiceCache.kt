@@ -128,7 +128,7 @@ class VoiceRecorder(private val ctx: Context) {
     companion object {
         /**
          * Picks the cleanest stretch of speech, about [target] seconds, from the whole recording:
-         * steady speaking, no clipping, few long pauses. Long pauses inside it are shortened.
+         * steady speaking, no clipping, few long pauses. The stretch is kept whole.
          */
         fun bestPart(a: FloatArray, sr: Int, target: Float = 15f): Pair<FloatArray, String> {
             val fr = sr / 20 // 50 ms frames
@@ -148,16 +148,16 @@ class VoiceRecorder(private val ctx: Context) {
                 if (score > bestScore) { bestScore = score; best = i }
                 i += 4
             }
-            // shorten pauses longer than 0.4 s and drop silence at the ends
-            val out = ArrayList<Float>(w * fr); var quiet = 0
+            // keep the stretch as it is (cutting pauses out or boosting peaks made the copied voice sound like someone else),
+            // only drop silence at the ends and bring it to a normal speaking level
             var s0 = best; while (s0 < best + w && !speech[s0]) s0++
             var e0 = best + w - 1; while (e0 > s0 && !speech[e0]) e0--
-            for (k in s0..e0) {
-                if (speech[k]) quiet = 0 else quiet++
-                if (quiet <= 8) for (j in k * fr until (k + 1) * fr) out.add(a[j])
-            }
-            // gentle level: peak to about -3 dB
-            val pk = out.maxOfOrNull { Math.abs(it) } ?: 1f; val g = if (pk > 0.01f) (0.7f / pk).coerceAtMost(4f) else 1f
+            val from = (maxOf(s0 - 2, 0)) * fr; val to = minOf((e0 + 3) * fr, a.size)
+            val out = a.copyOfRange(from, to)
+            var ms = 0.0; for (x in out) ms += x * x
+            val r = Math.sqrt(ms / out.size.coerceAtLeast(1)).toFloat()
+            val pk = out.maxOfOrNull { Math.abs(it) } ?: 1f
+            val g = if (r > 1e-4f) minOf(0.1f / r, 0.95f / pk.coerceAtLeast(1e-4f), 8f) else 1f
             val res = FloatArray(out.size) { (out[it] * g).coerceIn(-1f, 1f) }
             val note = when {
                 bestScore < 0.45 -> "lots of silence or noise"

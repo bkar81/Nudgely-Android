@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nudgely · only the share folder is offered to other apps, and only when the person taps Share · © BYK. All Rights Reserved. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>
