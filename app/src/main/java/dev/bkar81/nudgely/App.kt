@@ -32,7 +32,7 @@ class App : Application() {
         dev.bkar81.nudgely.brief.Briefing.channel(this)
         dev.bkar81.nudgely.brief.Briefing.schedule(this)
         dev.bkar81.nudgely.data.Extras.tidy()
-        Thread { dev.bkar81.nudgely.voice.Neural.dropMyVoice(this) }.start()
+        Thread { dev.bkar81.nudgely.voice.Neural.cleanOld(this) }.start()
         dev.bkar81.nudgely.places.Places.register(this, force = true)
     }
 

@@ -51,7 +51,6 @@ import dev.bkar81.nudgely.voice.Model
 import dev.bkar81.nudgely.voice.Models
 import dev.bkar81.nudgely.voice.Neural
 import dev.bkar81.nudgely.voice.VoiceCache
-import dev.bkar81.nudgely.voice.VoiceRecorder
 import dev.bkar81.nudgely.voice.Wav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -61,7 +60,6 @@ import java.io.File
 
 interface SecretaryActions {
     fun answerYes(); fun answerNo(); fun replay()
-    fun askMic(after: () -> Unit)
     fun askLocation(after: () -> Unit)
     fun placeHere(name: String)
     fun placeTyped(name: String, text: String)
@@ -199,7 +197,6 @@ fun VoiceSelect(label: String, value: String, withDefault: Boolean, onChange: (S
     val opts = mutableListOf<Pair<String, String>>()
     if (withDefault) opts.add("" to "Same as Settings (" + Neural.name(ctx, Store.settings.voice) + ")")
     opts.add("system" to "Android voice")
-    if (Neural.hasMyVoice(ctx)) opts.add("me" to "My voice")
     if (Models.ready(ctx, Models.KOKORO)) Models.VOICES.forEach { opts.add(it.id to it.name + " \u00b7 " + it.label) }
     if (opts.none { it.first == value }) opts.add(value to Neural.name(ctx, value))
     Select(label, opts, value) { onChange(it) }
@@ -227,7 +224,7 @@ private fun PackRow(m: Model, onGet: () -> Unit) {
     }
 }
 
-/** Settings › Voice: pick the voice, hear samples, set up my voice. */
+/** Settings › Voice: pick the voice and hear samples. */
 @Composable
 fun VoicePickerSheet(st: UiState) {
     if (!st.voicePick) return
@@ -242,10 +239,10 @@ fun VoicePickerSheet(st: UiState) {
         scope.launch {
             val err = withContext(Dispatchers.IO) {
                 runCatching {
-                    val nm = Models.voice(id)?.name ?: "your voice"
-                    val text = if (id == "me") "This is your own voice. I\u2019ll remind you to buy the milk packet at 6 PM." else "Hi, I\u2019m $nm. I\u2019ll remind you to buy the milk packet at 6 PM."
+                    val nm = Models.voice(id)?.name ?: "Nudgely"
+                    val text = "Hi, I\u2019m $nm. I\u2019ll remind you to buy the milk packet at 6 PM."
                     val f = File(VoiceCache.dir(ctx), "sample_${id.replace(':', '_')}.wav")
-                    if (!f.exists() || id == "me") { val (a, sr) = Neural.generate(ctx, id, text); if (a.isEmpty()) error("the voice made no sound"); Wav.write(f, a, sr) }
+                    if (!f.exists()) { val (a, sr) = Neural.generate(ctx, id, text); if (a.isEmpty()) error("the voice made no sound"); Wav.write(f, a, sr) }
                     if (making != id) return@runCatching null
                     withContext(Dispatchers.Main) { making = ""; playing = id }
                     Neural.playFile(f, alarm = false)
@@ -279,17 +276,6 @@ fun VoicePickerSheet(st: UiState) {
         Text("This voice reads reminders, answers and briefings. Each reminder can also have its own voice: open it and pick one.", color = pal.muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         row("system", "Android voice", "Built into the phone. Always works.")
-        if (Neural.MY_VOICE_ON) { Section("My voice")
-        if (Neural.hasMyVoice(ctx)) {
-            row("me", "My voice", "Made from your recording")
-            Row {
-                LinkBtn("Record again") { st.voicePick = false; st.voiceSetup = true }
-                LinkBtn("Send my recording") {
-                    Neural.share(ctx, listOf("my-recording.wav" to Neural.myRecordingFile(ctx), "my-voice-part.wav" to Neural.myVoiceFile(ctx),
-                        "my-voice-test.wav" to File(VoiceCache.dir(ctx), "sample_me.wav")), "Send my voice recording")
-                }
-            }
-        } else GhostBtn("Set up my voice", "mic") { st.voicePick = false; st.voiceSetup = true } }
         Section("Natural voices (${Models.VOICES.size})")
         if (!Models.ready(ctx, Models.KOKORO)) {
             Text("Very natural English voices that run on the phone, even offline.", color = pal.muted, fontSize = 13.sp)
@@ -305,132 +291,6 @@ fun VoicePickerSheet(st: UiState) {
         Text("Voices: ${Models.KOKORO.credit}. Speech engine: sherpa-onnx, Apache 2.0.", color = pal.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
     }
 }
-
-/** Record once, hear a test sentence in your own voice, then decide. */
-@Composable
-fun VoiceSetupSheet(st: UiState, a: SecretaryActions) {
-    if (!st.voiceSetup || !Neural.MY_VOICE_ON) return
-    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
-    Store.rev.intValue
-    val rec = remember { VoiceRecorder(ctx) }
-    var step by remember { mutableStateOf("record") }    // record, recording, making, preview
-    var mine by remember { mutableStateOf(false) }
-    var secs by remember { mutableFloatStateOf(0f) }
-    var level by remember { mutableFloatStateOf(0f) }
-    var part by remember { mutableStateOf<Pair<FloatArray, Int>?>(null) }
-    var full by remember { mutableStateOf<Pair<FloatArray, Int>?>(null) }
-    var lastTest by remember { mutableStateOf<Pair<FloatArray, Int>?>(null) }
-    var quality by remember { mutableStateOf("") }
-    var took by remember { mutableStateOf("") }
-    var test by remember { mutableStateOf("Hi! This is your Nudgely voice. Don\u2019t forget to buy the milk packet on your way home.") }
-    val close = { if (step == "recording") rec.stop(); Neural.stop(); st.voiceSetup = false }
-
-    fun preview() {
-        val p = part ?: return
-        step = "making"
-        scope.launch {
-            val t0 = System.currentTimeMillis()
-            val out = withContext(Dispatchers.IO) { runCatching { Neural.generate(ctx, "me", test, refOverride = p) }.getOrNull() }
-            if (out == null || out.first.isEmpty()) { App.toast("Couldn\u2019t make the test sentence. Try recording again."); step = "record"; return@launch }
-            took = "Made in %.1f s on this phone".format((System.currentTimeMillis() - t0) / 1000.0)
-            lastTest = out
-            step = "preview"
-            withContext(Dispatchers.IO) { Neural.play(out.first, out.second, alarm = false) }
-        }
-    }
-    LaunchedEffect(step) { while (step == "recording") { secs = rec.seconds; level = rec.level; if (secs >= 120) break; delay(100) } }
-
-    Sheet(close) {
-        SheetTitle("Set up my voice", close)
-        if (!Models.ready(ctx, Models.POCKET)) {
-            Text("First, download the voice pack that copies your voice. It runs on the phone, so your recording never leaves it.", color = pal.muted, fontSize = 14.sp)
-            Spacer(Modifier.height(8.dp))
-            PackRow(Models.POCKET) { Models.download(ctx, Models.POCKET) }
-            return@Sheet
-        }
-        when (step) {
-            "record", "recording" -> {
-                Text("Read this aloud in your normal voice, at your normal speed. 30 to 60 seconds is best. Find a quiet room.", color = pal.muted, fontSize = 14.sp)
-                Spacer(Modifier.height(8.dp))
-                Text(PASSAGE, color = pal.text, fontSize = 16.sp, lineHeight = 24.sp, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.bg2).padding(14.dp))
-                Spacer(Modifier.height(10.dp))
-                if (step == "record") {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mine = !mine }) {
-                        Checkbox(mine, { mine = it }, colors = CheckboxDefaults.colors(checkedColor = pal.p))
-                        Text("This is my own voice", color = pal.text, fontSize = 14.sp)
-                    }
-                    Text("Only record your own voice. Nudgely keeps the recording on this phone and uses it only to speak to you.", color = pal.muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(8.dp))
-                    PrimaryBtn("Start recording", "mic", enabled = mine, modifier = Modifier.fillMaxWidth()) {
-                        a.askMic { if (rec.start()) { secs = 0f; step = "recording" } else App.toast("Couldn\u2019t start the microphone") }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(14.dp).clip(CircleShape).background(pal.warn)); Spacer(Modifier.width(8.dp))
-                        Text("Recording \u00b7 %d s".format(secs.toInt()), color = pal.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    }
-                    LinearProgressIndicator(progress = { (level * 6f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), color = pal.p, trackColor = pal.bg2)
-                    Text(if (secs < 20) "Keep going\u2026 at least 20 seconds" else "Good. Stop when you\u2019re done.", color = pal.muted, fontSize = 13.sp)
-                    Spacer(Modifier.height(8.dp))
-                    PrimaryBtn("Stop and make a test", "stop", enabled = secs >= 20, modifier = Modifier.fillMaxWidth()) {
-                        val raw = rec.stop(); val sr = rec.rate
-                        full = raw to sr
-                        step = "making"
-                        scope.launch {
-                            val (p, q) = withContext(Dispatchers.Default) { VoiceRecorder.bestPart(raw, sr, 15f) }
-                            part = p to sr; quality = q
-                            preview()
-                        }
-                    }
-                }
-            }
-            "making" -> Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                MascotImg(72.dp)
-                Text("Making a test sentence in your voice\u2026", color = pal.text, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text("This can take a few seconds.", color = pal.muted, fontSize = 13.sp)
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), color = pal.p, trackColor = pal.bg2)
-            }
-            "preview" -> {
-                Text("Listen: does it sound like you?", color = pal.text, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("I used the clearest %d seconds of your recording. ".format(((part?.first?.size ?: 0) / (part?.second ?: 24000)).coerceAtLeast(1)) +
-                    (if (quality != "good") "The recording was $quality, so recording again in a quiet room may sound better. " else "") + took + ".", color = pal.muted, fontSize = 13.sp)
-                Field("Test sentence", test, { test = it }, "Type any sentence", singleLine = false, minLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostBtn("Play this sentence", "play", modifier = Modifier.weight(1f)) { Neural.stop(); preview() }
-                    GhostBtn("Send recording", modifier = Modifier.weight(1f)) {
-                        val d = File(ctx.cacheDir, "voicetest"); d.mkdirs()
-                        val files = mutableListOf<Pair<String, File>>()
-                        full?.let { val f = File(d, "my-recording.wav"); Wav.write(f, it.first, it.second); files.add("my-recording.wav" to f) }
-                        part?.let { val f = File(d, "my-voice-part.wav"); Wav.write(f, it.first, it.second); files.add("my-voice-part.wav" to f) }
-                        lastTest?.let { val f = File(d, "my-voice-test.wav"); Wav.write(f, it.first, it.second); files.add("my-voice-test.wav" to f) }
-                        Neural.share(ctx, files, "Send my voice recording")
-                    }
-                }
-                Text("A copied voice is close at best. A phone microphone in a noisy or echoey room can make it sound like someone else. If it doesn\u2019t sound like you, record again in a quiet room with the phone about a hand\u2019s length away, or use a natural voice.",
-                    color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                Spacer(Modifier.height(10.dp))
-                PrimaryBtn("Use this voice", "check", modifier = Modifier.fillMaxWidth()) {
-                    val p = part ?: return@PrimaryBtn
-                    Wav.write(Neural.myVoiceFile(ctx), p.first, p.second); Neural.forgetReference()
-                    full?.let { Wav.write(Neural.myRecordingFile(ctx), it.first, it.second) }
-                    VoiceCache.dir(ctx).listFiles()?.forEach { if (it.name.startsWith("sample_me")) it.delete() }
-                    Store.settings.voice = "me"; Store.saveSettings(); VoiceCache.render(ctx)
-                    App.toast("Nudgely will speak in your voice"); st.voiceSetup = false
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostBtn("Record again", "mic", modifier = Modifier.weight(1f)) { Neural.stop(); part = null; step = "record" }
-                    GhostBtn("Natural voice instead", modifier = Modifier.weight(1f)) { Neural.stop(); st.voiceSetup = false; st.voicePick = true }
-                }
-            }
-        }
-    }
-}
-
-private const val PASSAGE = "Good morning! Today I have a few things to do. I need to buy a milk packet, some tomatoes and a loaf of bread. " +
-    "At five in the evening I have to call the bank about the payment. After dinner, I\u2019ll help with homework and water the plants. " +
-    "On Sunday we\u2019re cleaning the fridge, and on Monday I have the dentist at half past eleven. " +
-    "Don\u2019t forget: the electricity bill is due this week. Thank you, and have a lovely day."
 
 // ---------------- Google sign-in problems ----------------
 @Composable

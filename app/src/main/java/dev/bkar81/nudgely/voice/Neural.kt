@@ -1,7 +1,7 @@
 package dev.bkar81.nudgely.voice
 
 // Nudgely · natural voices that run on the phone (no internet once downloaded) · © BYK. All Rights Reserved.
-// Engine: sherpa-onnx (Apache 2.0). Natural voices: Kokoro v1.0 (Apache 2.0). My voice: Pocket TTS by Kyutai (CC BY 4.0).
+// Engine: sherpa-onnx (Apache 2.0). Natural voices: Kokoro v1.0 (Apache 2.0).
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,12 +18,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig
 import dev.bkar81.nudgely.App
 import dev.bkar81.nudgely.data.Store
 import kotlinx.coroutines.Dispatchers
@@ -60,9 +58,7 @@ data class NVoice(val sid: Int, val key: String) {
 object Models {
     val KOKORO = Model("kokoro", "Natural voices", "kokoro-int8-multi-lang-v1_0.tar.bz2", "kokoro-int8-multi-lang-v1_0", 132_371_493,
         "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7", 150, "Kokoro v1.0 by hexgrad, Apache 2.0")
-    val POCKET = Model("pocket", "My voice", "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2", "sherpa-onnx-pocket-tts-int8-2026-01-26", 98_337_865,
-        "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293", 200, "Pocket TTS by Kyutai, CC BY 4.0")
-    fun byId(id: String) = if (id == "pocket") POCKET else KOKORO
+    fun byId(@Suppress("UNUSED_PARAMETER") id: String) = KOKORO
 
     /** The English voices in Kokoro v1.0, by their speaker number. */
     val VOICES: List<NVoice> = listOf("af_alloy", "af_aoede", "af_bella", "af_heart", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky",
@@ -165,7 +161,7 @@ class DownloadDoneReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Store.init(ctx.applicationContext)
         val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1)
-        listOf(Models.KOKORO, Models.POCKET).firstOrNull { Store.long("dl_" + it.id) == id }?.let { m ->
+        listOf(Models.KOKORO).firstOrNull { Store.long("dl_" + it.id) == id }?.let { m ->
             val dm = ctx.getSystemService(DownloadManager::class.java)
             val ok = dm.query(DownloadManager.Query().setFilterById(id))?.use { c -> c.moveToFirst() && c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL } ?: false
             if (ok) Models.finished(ctx, m.id, id) else { Store.putLong("dl_" + m.id, 0); Store.putStr("dlerr_" + m.id, "The download failed. Check the internet and try again.") }
@@ -180,7 +176,7 @@ class UnpackWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) 
         Models.unpack(applicationContext, m)
         withContext(Dispatchers.Main) {
             Store.bump()
-            if (Models.ready(applicationContext, m)) { App.toast(if (m.id == "pocket") "The voice pack for my voice is ready" else "Natural voices are ready"); VoiceCache.render(applicationContext) }
+            if (Models.ready(applicationContext, m)) { App.toast("Natural voices are ready"); VoiceCache.render(applicationContext) }
             else App.toast(Models.error(m) ?: "The voice pack failed")
         }
         return Result.success()
@@ -192,52 +188,28 @@ object Neural {
     private var tts: OfflineTts? = null
     private var key = ""
     private val lock = Any()
-    private var ref: Pair<FloatArray, Int>? = null
     val exec = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    fun myVoiceFile(ctx: Context) = File(ctx.filesDir, "voice/me.wav")
-    /** The whole recording, kept so the person can send it to us if their voice sounds wrong. */
-    fun myRecordingFile(ctx: Context) = File(ctx.filesDir, "voice/me-full.wav")
-
-    /** Opens the share sheet with copies of [files] (name to file), e.g. to send us a recording that sounds wrong. */
-    fun share(ctx: Context, files: List<Pair<String, File>>, title: String) {
-        val dir = File(ctx.cacheDir, "share"); dir.deleteRecursively(); dir.mkdirs()
-        val uris = ArrayList<Uri>()
-        for ((name, f) in files) if (f.exists()) {
-            val c = File(dir, name); f.copyTo(c, overwrite = true)
-            uris.add(androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".share", c))
-        }
-        if (uris.isEmpty()) { App.toast("Nothing to share yet"); return }
-        val i = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).setType("audio/wav").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (uris.size == 1) i.putExtra(Intent.EXTRA_STREAM, uris[0]) else i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-        ctx.startActivity(Intent.createChooser(i, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-    /** My voice (a copy of the person's own voice) is left out of this version: on a phone microphone the copy didn't sound like them. */
-    const val MY_VOICE_ON = false
-    fun hasMyVoice(ctx: Context) = MY_VOICE_ON && myVoiceFile(ctx).exists() && Models.ready(ctx, Models.POCKET)
-
-    /** With My voice left out, removes what an earlier test copy left behind: the voice pack, the recording and its audio. */
-    fun dropMyVoice(ctx: Context) {
-        if (MY_VOICE_ON) return
+    /** Removes what a test copy of 1.0.1 with voice copying left on the phone: its voice pack, the recording and its audio. */
+    fun cleanOld(ctx: Context) {
         if (Store.settings.voice == "me") { Store.settings.voice = "system"; Store.saveSettings() }
         runCatching {
-            Models.dir(ctx, Models.POCKET).takeIf { it.exists() }?.deleteRecursively()
+            File(Models.root(ctx), "sherpa-onnx-pocket-tts-int8-2026-01-26").takeIf { it.exists() }?.deleteRecursively()
             File(ctx.filesDir, "voice").takeIf { it.exists() }?.deleteRecursively()
+            File(ctx.cacheDir, "voicetest").takeIf { it.exists() }?.deleteRecursively()
             VoiceCache.dir(ctx).listFiles()?.forEach { if (it.name.startsWith("sample_me") || it.name.startsWith("test_me")) it.delete() }
         }
     }
 
     /** Can this voice id speak right now? "system" always can. */
     fun usable(ctx: Context, v: String): Boolean = when {
-        v == "me" -> hasMyVoice(ctx)
         v.startsWith("k:") -> Models.ready(ctx, Models.KOKORO) && Models.voice(v) != null
         else -> false
     }
 
     /** A friendly name for a voice id. */
     fun name(ctx: Context, v: String): String = when {
-        v == "me" -> "My voice"
         v.startsWith("k:") -> Models.voice(v)?.let { it.name + " (" + it.label + ")" } ?: "Natural voice"
         else -> "Android voice"
     }
@@ -245,16 +217,11 @@ object Neural {
     private fun threads() = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
 
     private fun engine(ctx: Context, v: String): OfflineTts {
-        val k = if (v == "me") "pocket" else "kokoro-" + (if (Models.voice(v)?.british == true) "gb" else "us")
+        val k = "kokoro-" + (if (Models.voice(v)?.british == true) "gb" else "us")
         synchronized(lock) {
             tts?.let { if (key == k) return it }
             tts?.release(); tts = null; key = ""
-            val cfg = if (k == "pocket") {
-                val d = Models.dir(ctx, Models.POCKET).path + "/"
-                OfflineTtsConfig(model = OfflineTtsModelConfig(pocket = OfflineTtsPocketModelConfig(lmFlow = d + "lm_flow.int8.onnx", lmMain = d + "lm_main.int8.onnx",
-                    encoder = d + "encoder.onnx", decoder = d + "decoder.int8.onnx", textConditioner = d + "text_conditioner.onnx", vocabJson = d + "vocab.json",
-                    tokenScoresJson = d + "token_scores.json"), numThreads = threads(), debug = false, provider = "cpu"))
-            } else {
+            val cfg = run {
                 val d = Models.dir(ctx, Models.KOKORO).path + "/"; val gb = k.endsWith("gb")
                 OfflineTtsConfig(model = OfflineTtsModelConfig(kokoro = OfflineTtsKokoroModelConfig(model = d + "model.int8.onnx", voices = d + "voices.bin", tokens = d + "tokens.txt",
                     lexicon = Lexi.lexicons(ctx, gb), lang = if (gb) "en-gb" else "en-us"),
@@ -267,42 +234,27 @@ object Neural {
 
     fun release() { synchronized(lock) { tts?.release(); tts = null; key = "" } }
 
-    private fun reference(ctx: Context): Pair<FloatArray, Int> {
-        ref?.let { return it }
-        val r = Wav.read(myVoiceFile(ctx)); ref = r; return r
-    }
-    fun forgetReference() { ref = null }
-
     /** Makes speech for [text]. [onChunk] gets audio as it is made; return false to stop. Call off the main thread. */
-    fun generate(ctx: Context, v: String, text0: String, onChunk: ((FloatArray) -> Boolean)? = null, refOverride: Pair<FloatArray, Int>? = null): Pair<FloatArray, Int> = synchronized(lock) {
-        // my voice: a leading pause makes the copied voice say the first word (it dropped it about 4 times in 10 without)
-        val text = (if (v == "me") ", " else "") + SpeechText.prepare(text0)
-        if (v != "me") {
-            // words the voice doesn't know (names, plurals) get a pronunciation in the extra word list; the engine then reloads it
-            val gb = Models.voice(v)?.british == true
-            if (runCatching { Lexi.ensure(ctx, gb, text) }.getOrDefault(false) && key.startsWith("kokoro")) { tts?.release(); tts = null; key = "" }
-        }
+    fun generate(ctx: Context, v: String, text0: String, onChunk: ((FloatArray) -> Boolean)? = null): Pair<FloatArray, Int> = synchronized(lock) {
+        val text = SpeechText.prepare(text0)
+        // words the voice doesn't know (names, plurals) get a pronunciation in the extra word list; the engine then reloads it
+        val gb = Models.voice(v)?.british == true
+        if (runCatching { Lexi.ensure(ctx, gb, text) }.getOrDefault(false) && key.startsWith("kokoro")) { tts?.release(); tts = null; key = "" }
         val t = engine(ctx, v)
         val t0 = System.nanoTime()
         val cb: (FloatArray) -> Int = { a -> if (onChunk == null || onChunk(a)) 1 else 0 }
         val speed = Store.settings.rate.coerceIn(0.7f, 1.3f)
-        val a = if (v == "me") {
-            val (r, sr) = refOverride ?: reference(ctx)
-            val g = GenerationConfig(speed = speed, referenceAudio = r, referenceSampleRate = sr, numSteps = 4)
-            if (onChunk != null) t.generateWithConfigAndCallback(text, g, cb) else t.generateWithConfig(text, g)
-        } else {
-            val sid = Models.voice(v)?.sid ?: 3
-            if (onChunk != null) t.generateWithCallback(text, sid, speed, cb) else t.generate(text, sid, speed)
-        }
+        val sid = Models.voice(v)?.sid ?: 3
+        val a = if (onChunk != null) t.generateWithCallback(text, sid, speed, cb) else t.generate(text, sid, speed)
         // remember how fast this phone is (seconds of work per second of speech)
         val secs = a.samples.size / a.sampleRate.toDouble()
-        if (secs > 0.5) { val rtf = (System.nanoTime() - t0) / 1e9 / secs; Store.putStr("rtf_" + (if (v == "me") "pocket" else "kokoro"), "%.2f".format(java.util.Locale.US, rtf)) }
+        if (secs > 0.5) { val rtf = (System.nanoTime() - t0) / 1e9 / secs; Store.putStr("rtf_kokoro", "%.2f".format(java.util.Locale.US, rtf)) }
         a.samples to a.sampleRate
     }
 
     fun speed(model: String): Double? = Store.str("rtf_$model")?.toDoubleOrNull()
     /** Too slow for live answers on this phone: long answers then use the Android voice (alerts still use pre-made audio). */
-    fun tooSlowLive(v: String): Boolean = (speed(if (v == "me") "pocket" else "kokoro") ?: 0.0) > 2.5
+    fun tooSlowLive(@Suppress("UNUSED_PARAMETER") v: String): Boolean = (speed("kokoro") ?: 0.0) > 2.5
 
     // ---- live speech in the app ----
     // Each new sound gets a number. stop() moves the number on, so an old stop can never cut off a new sound.

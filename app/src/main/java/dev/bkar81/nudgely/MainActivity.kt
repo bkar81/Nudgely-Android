@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
         }
         EditSheet(st); CatSheet(st); ShareSheet(st); JoinDialog(st); ConfirmDialog(st)
         dev.bkar81.nudgely.ui.AnswerSheet(st, this@MainActivity); dev.bkar81.nudgely.ui.PlaceAskSheet(st, this@MainActivity)
-        dev.bkar81.nudgely.ui.LocationDisclosure(st); dev.bkar81.nudgely.ui.VoicePickerSheet(st); dev.bkar81.nudgely.ui.VoiceSetupSheet(st, this@MainActivity)
+        dev.bkar81.nudgely.ui.LocationDisclosure(st); dev.bkar81.nudgely.ui.VoicePickerSheet(st);
         dev.bkar81.nudgely.ui.SignInDialog(st)
         ListeningOverlay(st, if (st.view == "list") st.curList else null, onStop = { listener?.stop() ?: run { st.listening = false } },
             onCancel = { listener?.cancel(); listener = null; st.listening = false },
@@ -396,10 +396,6 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
         if (dev.bkar81.nudgely.places.Places.hasFine(this)) { after(); return }
         afterLoc = after; locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-    override fun askMic(after: () -> Unit) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { after(); return }
-        afterMic = after; micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-    }
     /** Shows the location note first (Play policy), then asks Android for location, then for "Allow all the time". */
     override fun turnOnPlaces() {
         if (dev.bkar81.nudgely.places.Places.ready(this)) { App.toast("Place reminders are on"); return }
@@ -413,7 +409,6 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
     override fun turnOnPlacesFromToday() = turnOnPlaces()
     override fun turnOffPlaces() { Store.settings.placesOn = false; Store.saveSettings(); dev.bkar81.nudgely.places.Places.register(this, force = true); App.toast("Place reminders are off") }
     override fun openVoices() { st.voicePick = true }
-    override fun setupVoice() { st.voiceSetup = true }
 
     override fun readDay() {
         lifecycleScope.launch {

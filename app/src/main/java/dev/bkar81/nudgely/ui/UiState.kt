@@ -39,7 +39,6 @@ class UiState {
     var locBusy by mutableStateOf(false)
     var locAsk by mutableStateOf<(() -> Unit)?>(null)
     var voicePick by mutableStateOf(false)
-    var voiceSetup by mutableStateOf(false)
     var signIn by mutableStateOf<dev.bkar81.nudgely.google.SignInProblem?>(null)
     var demo = false
 

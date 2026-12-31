@@ -35,7 +35,7 @@ import dev.bkar81.nudgely.google.Google
 interface SettingsActions {
     fun connect(); fun disconnect(); fun syncNow(); fun askNotifications(); fun askExact(); fun testAlert(); fun testVoice()
     fun exportBackup(); fun importBackup(); fun clearDone(); fun voiceSettings()
-    fun turnOnPlaces(); fun turnOffPlaces(); fun openVoices(); fun setupVoice(); fun briefNow(); fun wrapNow(); fun timesChanged()
+    fun turnOnPlaces(); fun turnOffPlaces(); fun openVoices(); fun briefNow(); fun wrapNow(); fun timesChanged()
 }
 
 private fun hourName(h: Int) = when { h == 0 -> "12 AM"; h < 12 -> "$h AM"; h == 12 -> "12 PM"; else -> "${h - 12} PM" }
@@ -160,7 +160,6 @@ fun SettingsScreen(a: SettingsActions) {
                 }
                 PrimaryBtn("Choose", "speaker", small = true) { a.openVoices() }
             }
-            if (dev.bkar81.nudgely.voice.Neural.MY_VOICE_ON) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GhostBtn(if (dev.bkar81.nudgely.voice.Neural.hasMyVoice(ctx)) "Record my voice again" else "Set up my voice", "mic") { a.setupVoice() } }
             Toggle("Read reminders aloud", "Uses your phone\u2019s built-in voice", s.readAloud) { set { s.readAloud = it } }
             Toggle("Listen for my answer", "On the alert screen, say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d", s.listenReply) { set { s.listenReply = it } }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

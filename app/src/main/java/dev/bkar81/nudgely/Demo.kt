@@ -46,20 +46,6 @@ object Demo {
                 }.onFailure { out.appendText("$v FAIL ${it.javaClass.simpleName}: ${it.message}\n") }
             }
         }
-        if (i.getBooleanExtra("voiceRef", false)) {
-            // the same steps as "Set up my voice": a whole recording in, the clearest part out
-            dev.bkar81.nudgely.voice.Neural.exec.execute {
-                val out = java.io.File(a.filesDir, "voicetest.txt")
-                runCatching {
-                    val (raw, sr) = dev.bkar81.nudgely.voice.Wav.read(java.io.File(a.filesDir, "voice/raw.wav"))
-                    val (p, q) = dev.bkar81.nudgely.voice.VoiceRecorder.bestPart(raw, sr, 15f)
-                    dev.bkar81.nudgely.voice.Wav.write(dev.bkar81.nudgely.voice.Neural.myVoiceFile(a), p, sr)
-                    dev.bkar81.nudgely.voice.Wav.write(dev.bkar81.nudgely.voice.Neural.myRecordingFile(a), raw, sr)
-                    dev.bkar81.nudgely.voice.Neural.forgetReference()
-                    out.appendText("ref ok raw_secs=${"%.1f".format(raw.size / sr.toDouble())} part_secs=${"%.1f".format(p.size / sr.toDouble())} sr=$sr quality=$q\n")
-                }.onFailure { out.appendText("ref FAIL ${it.message}\n") }
-            }
-        }
         i.getStringExtra("voicePlay")?.let { v ->
             // plays the test file twice, each time after a stop, the way the Play button does; records what reached the speaker
             dev.bkar81.nudgely.voice.Neural.exec.execute {
@@ -94,7 +80,7 @@ object Demo {
             }
         }
         if (i.getStringExtra("screen") != null) { st.edit = null; st.listening = false; st.share = null; st.catEdit = null; st.catNew = false
-            st.answer = null; st.placeAsk = null; st.voicePick = false; st.voiceSetup = false; st.signIn = null; st.locAsk = null }
+            st.answer = null; st.placeAsk = null; st.voicePick = false; st.signIn = null; st.locAsk = null }
         when (val s = i.getStringExtra("screen")) {
             null -> {}
             "today" -> st.go("home")
@@ -112,7 +98,6 @@ object Demo {
             "places" -> { places(); st.go("home") }
             "locask" -> { st.go("settings"); st.locAsk = {} }
             "voices" -> { st.go("settings"); st.voicePick = true }
-            "voicesetup" -> { st.go("settings"); st.voiceSetup = true }
             "signin" -> { st.go("settings"); st.signIn = dev.bkar81.nudgely.google.SignInError.explain(a,
                 com.google.android.gms.common.api.ApiException(com.google.android.gms.common.api.Status(10)), false) }
             "widget" -> a.startActivity(Intent().setClassName(a, "dev.bkar81.nudgely.WidgetPreviewActivity"))
