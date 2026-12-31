@@ -1,0 +1,18 @@
+--------- beginning of main
+12-31 17:20:52.653  1818  5489 E MDD     : DownloadProgressMonitor: Can't find file group for uri: android://com.google.android.googlequicksearchbox/files/datadownload/shared/public/datadownloadfile_1798737534669
+--------- beginning of system
+12-31 17:21:00.610   519   572 E BLASTSyncEngine: WM sent Transaction to organized, but never received commit callback. Application ANR likely to follow.
+12-31 17:21:09.199   519   572 E BLASTSyncEngine: WM sent Transaction to organized, but never received commit callback. Application ANR likely to follow.
+12-31 17:21:11.198  4994  5090 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
+12-31 17:21:14.977   519  2051 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=1080x1920 ROTATION_0}
+12-31 17:21:15.143   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:15.264   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:19.342   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:19.385   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:20.226   519   564 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=1080x1920 ROTATION_0}
+12-31 17:21:20.443   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:20.497   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:21.927  1818  1818 E A       : disposing SearchServiceClient after timeout []
+12-31 17:21:23.226   519  3446 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-31 17:21:24.565   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:24.605   859   927 E OpenGLRenderer: Unable to match the desired swap behavior.
