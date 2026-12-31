@@ -46,7 +46,7 @@ object Extras {
     fun setVoice(noteId: String, v: String) { val o = obj("noteVoice"); if (v.isEmpty()) o.remove(noteId) else o.put(noteId, v); Store.putStr("noteVoice", o.toString()) }
 
     // ---- "say it as": a word and how Nudgely should say it (kept on this phone) ----
-    fun sayAs(): List<Pair<String, String>> = arr("sayAs").let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } }.filter { it.first.isNotBlank() } }
+    fun sayAs(): List<Pair<String, String>> = arr("sayAs").mapNotNull { (it as? JSONArray)?.let { r -> r.optString(0) to r.optString(1) } }.filter { it.first.isNotBlank() }
     fun saveSayAs(l: List<Pair<String, String>>) {
         Store.putStr("sayAs", JSONArray(l.map { JSONArray(listOf(it.first, it.second)) }).toString())
         dev.bkar81.nudgely.voice.SpeechText.rules = l
