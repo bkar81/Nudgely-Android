@@ -273,10 +273,11 @@ fun VoicePickerSheet(st: UiState) {
     val close = { Neural.stop(); st.voicePick = false; st.voiceChoose = null }
     val current = choice?.value ?: Store.settings.voice
     fun textFor(id: String) = choice?.text ?: "Hi, I\u2019m ${Models.voice(id)?.name ?: "Nudgely"}. I\u2019ll remind you to buy the milk packet at 6 PM."
-    fun sample(id: String) {
+    fun sample(id0: String) {
+        val id = id0.ifEmpty { "_settings" }   // "" means "Same as Settings"; "" is also "nothing playing"
         if (playing == id || making == id) { Neural.stop(); playing = ""; making = ""; return }
         Neural.stop(); playing = ""
-        val v = id.ifEmpty { Store.settings.voice }
+        val v = id0.ifEmpty { Store.settings.voice }
         if (v == "system" || !Neural.usable(ctx, v)) { dev.bkar81.nudgely.voice.Voice.speak(textFor(v), force = true, voice = "system"); return }
         making = id
         scope.launch {
@@ -299,10 +300,11 @@ fun VoicePickerSheet(st: UiState) {
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { Text(title, color = pal.text, fontWeight = FontWeight.SemiBold); Text(sub, color = pal.muted, fontSize = 12.sp) }
-            if (making == id) Box(Modifier.size(38.dp).clickable { sample(id) }, contentAlignment = Alignment.Center) {
+            val k = id.ifEmpty { "_settings" }
+            if (making == k) Box(Modifier.size(38.dp).clickable { sample(id) }, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = pal.p, strokeWidth = 2.5.dp)
             }
-            else RoundBtn(if (playing == id) "stop" else "play", "Play $title", 38.dp, pal.pText) { sample(id) }
+            else RoundBtn(if (playing == k) "stop" else "play", "Play $title", 38.dp, pal.pText) { sample(id) }
         }
     }
     Sheet(close) {
