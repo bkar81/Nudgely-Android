@@ -115,7 +115,8 @@ object Demo {
             "locask" -> { st.go("settings"); st.locAsk = {} }
             "voices" -> { st.go("settings"); st.voicePick = true }
             "voicechoose" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { n -> st.edit = n to false
-                st.voiceChoose = dev.bkar81.nudgely.ui.VoiceChoice("", true, "Reminder. " + n.title) {} } }
+                // opened a moment later, as when the voice field is tapped in the open reminder
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ st.voiceChoose = dev.bkar81.nudgely.ui.VoiceChoice("", true, "Reminder. " + n.title) {} }, 1200) } }
             "sayas" -> { st.go("settings"); if (dev.bkar81.nudgely.data.Extras.sayAs().isEmpty()) dev.bkar81.nudgely.data.Extras.saveSayAs(listOf("Karthik" to "Kaar-thick", "EMI" to "E M I")); st.sayAsOpen = true }
             "signin" -> { st.go("settings"); st.signIn = dev.bkar81.nudgely.google.SignInError.explain(a,
                 com.google.android.gms.common.api.ApiException(com.google.android.gms.common.api.Status(10)), false) }
