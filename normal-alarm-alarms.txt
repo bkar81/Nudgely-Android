@@ -1,0 +1,60 @@
+      whenElapsed=+6m43s221ms maxWhenElapsed=+7m58s221ms
+      operation=PendingIntent{5b7eb4c: PendingIntentRecord{1c88795 com.google.android.gms/com.google.android.gms.location_base broadcastIntent}}
+    RTC_WAKEUP #11: Alarm{def50aa type 0 origWhen 1798738400814 whenElapsed 935708 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s196ms app_standby=-38s52ms device_idle=-- battery_saver=-38s52ms tare=-38s52ms
+      whenElapsed=+10m48s196ms maxWhenElapsed=+10m48s196ms
+      operation=PendingIntent{6f5549b: PendingIntentRecord{11e7038 dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #12: Alarm{3770811 type 0 origWhen 1798738400814 whenElapsed 935708 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s196ms app_standby=-38s52ms device_idle=-- battery_saver=-38s52ms tare=-38s52ms
+      whenElapsed=+10m48s196ms maxWhenElapsed=+10m48s196ms
+      operation=PendingIntent{c49cd76: PendingIntentRecord{74a9f77 dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #13: Alarm{46657e4 type 0 origWhen 1798738400814 whenElapsed 935708 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s196ms app_standby=-38s51ms device_idle=-- battery_saver=-38s51ms tare=-38s51ms
+      whenElapsed=+10m48s196ms maxWhenElapsed=+10m48s196ms
+      operation=PendingIntent{cb3144d: PendingIntentRecord{8fd4b02 dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #14: Alarm{63fbc13 type 0 origWhen 1798738400814 whenElapsed 935708 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s196ms app_standby=-38s51ms device_idle=-- battery_saver=-38s51ms tare=-38s51ms
+      whenElapsed=+10m48s196ms maxWhenElapsed=+10m48s196ms
+      operation=PendingIntent{e230e50: PendingIntentRecord{529a849 dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #15: Alarm{579154e type 0 origWhen 1798738400814 whenElapsed 935709 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s197ms app_standby=-38s51ms device_idle=-- battery_saver=-38s51ms tare=-38s51ms
+      whenElapsed=+10m48s197ms maxWhenElapsed=+10m48s197ms
+      operation=PendingIntent{160066f: PendingIntentRecord{b2bf7c dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #16: Alarm{85b8005 type 0 origWhen 1798738400814 whenElapsed 935709 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s197ms app_standby=-38s51ms device_idle=-- battery_saver=-38s51ms tare=-38s51ms
+      whenElapsed=+10m48s197ms maxWhenElapsed=+10m48s197ms
+      operation=PendingIntent{8d5385a: PendingIntentRecord{9909a8b dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    RTC_WAKEUP #17: Alarm{42a5768 type 0 origWhen 1798738400814 whenElapsed 935709 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:33:20.814 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+10m48s197ms app_standby=-38s51ms device_idle=-- battery_saver=-38s51ms tare=-38s51ms
+      whenElapsed=+10m48s197ms maxWhenElapsed=+10m48s197ms
+      operation=PendingIntent{f191781: PendingIntentRecord{19e8026 dev.bkar81.nudgely.debug broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED #18: Alarm{eec5467 type 3 origWhen 942066 whenElapsed 942066 com.google.android.configupdater}
+      tag=*alarm*:com.google.android.configupdater.DELAYED_FLAG_COMMIT
+      type=ELAPSED origWhen=+10m54s554ms window=+15m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+10m54s554ms app_standby=-4m5s444ms device_idle=-- battery_saver=-2m37s511ms tare=-4m5s444ms
+      whenElapsed=+10m54s554ms maxWhenElapsed=+25m54s554ms
+      operation=PendingIntent{b018214: PendingIntentRecord{4beaabd com.google.android.configupdater broadcastIntent}}
+    RTC_WAKEUP #19: Alarm{86278b2 type 0 origWhen 1798738614553 whenElapsed 1149448 dev.bkar81.nudgely.debug}
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      type=RTC_WAKEUP origWhen=2026-12-31 17:36:54.553 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5

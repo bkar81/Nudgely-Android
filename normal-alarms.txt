@@ -1,0 +1,20 @@
+      tag=*walarm*:dev.bkar81.nudgely.EARLY
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      tag=*walarm*:dev.bkar81.nudgely.EARLY
+      tag=*walarm*:dev.bkar81.nudgely.FIRE
+      *walarm*:dev.bkar81.nudgely.FIRE
+      *walarm*:dev.bkar81.nudgely.FIRE
+after stop: early alarms=0
+Broadcasting: Intent { act=android.intent.action.BOOT_COMPLETED flg=0x400020 pkg=dev.bkar81.nudgely.debug }
+Broadcast completed: result=0
+after restart broadcast: early alarms=2

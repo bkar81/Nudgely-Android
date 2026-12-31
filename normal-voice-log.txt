@@ -1,0 +1,46 @@
+12-31 17:18:08.087   960   960 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-31 17:20:12.792  6369  6369 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:12.819  6369  6369 I AndroidRuntime: Using default boot image
+12-31 17:20:12.819  6369  6369 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:13.014  6369  6369 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:14.177  6369  6369 D AndroidRuntime: Shutting down VM
+12-31 17:20:17.273  6532  6532 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:17.276  6532  6532 I AndroidRuntime: Using default boot image
+12-31 17:20:17.276  6532  6532 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:17.360  6532  6532 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:18.410  6532  6532 D AndroidRuntime: Shutting down VM
+12-31 17:20:25.577  6591  6591 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:25.579  6591  6591 I AndroidRuntime: Using default boot image
+12-31 17:20:25.579  6591  6591 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:25.633  6591  6591 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:26.707  6591  6591 D AndroidRuntime: Shutting down VM
+12-31 17:20:29.182  6616  6616 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:29.185  6616  6616 I AndroidRuntime: Using default boot image
+12-31 17:20:29.185  6616  6616 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:29.249  6616  6616 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:30.303  6616  6616 D AndroidRuntime: Shutting down VM
+12-31 17:20:32.736  6642  6642 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:32.738  6642  6642 I AndroidRuntime: Using default boot image
+12-31 17:20:32.738  6642  6642 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:32.798  6642  6642 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:33.846  6642  6642 D AndroidRuntime: Shutting down VM
+12-31 17:20:36.287  6666  6666 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:36.290  6666  6666 I AndroidRuntime: Using default boot image
+12-31 17:20:36.290  6666  6666 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:36.346  6666  6666 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:37.405  6666  6666 D AndroidRuntime: Shutting down VM
+12-31 17:20:40.064  6707  6707 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-31 17:20:40.081  6707  6707 I AndroidRuntime: Using default boot image
+12-31 17:20:40.081  6707  6707 I AndroidRuntime: Leaving lock profiling enabled
+12-31 17:20:40.238  6707  6707 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-31 17:20:41.282  6707  6707 D AndroidRuntime: Shutting down VM
+12-31 17:24:45.011  2787  7180 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/offline-tts-kokoro-model-config.cc:ValidateOfflineTtsKokoroModelConfig:107
+12-31 17:24:45.011  2787  7180 W sherpa-onnx: WARNING: --kokoro-lang is deprecated and ignored in sherpa-onnx >= v2.0.0. espeak-ng is no longer used. Language is determined by the lexicon files you provide.
+12-31 17:26:05.045  2787  7180 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/offline-tts-kokoro-model-config.cc:ValidateOfflineTtsKokoroModelConfig:107
+12-31 17:26:05.045  2787  7180 W sherpa-onnx: WARNING: --kokoro-lang is deprecated and ignored in sherpa-onnx >= v2.0.0. espeak-ng is no longer used. Language is determined by the lexicon files you provide.
+12-31 17:27:55.044  2787  7180 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/offline-tts-kokoro-model-config.cc:ValidateOfflineTtsKokoroModelConfig:107
+12-31 17:27:55.044  2787  7180 W sherpa-onnx: WARNING: --kokoro-lang is deprecated and ignored in sherpa-onnx >= v2.0.0. espeak-ng is no longer used. Language is determined by the lexicon files you provide.
+12-31 17:27:58.047  2787  7180 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/offline-tts-kokoro-model-config.cc:ValidateOfflineTtsKokoroModelConfig:107
+12-31 17:27:58.047  2787  7180 W sherpa-onnx: WARNING: --kokoro-lang is deprecated and ignored in sherpa-onnx >= v2.0.0. espeak-ng is no longer used. Language is determined by the lexicon files you provide.
+12-31 17:29:29.427  2787  7180 W sherpa-onnx: /home/runner/work/sherpa-onnx/sherpa-onnx/sherpa-onnx/csrc/offline-tts-kokoro-model-config.cc:ValidateOfflineTtsKokoroModelConfig:107
+12-31 17:29:29.427  2787  7180 W sherpa-onnx: WARNING: --kokoro-lang is deprecated and ignored in sherpa-onnx >= v2.0.0. espeak-ng is no longer used. Language is determined by the lexicon files you provide.

@@ -1,0 +1,11 @@
+148M	files/models
+files/models:
+kokoro-int8-multi-lang-v1_0
+
+files/models/kokoro-int8-multi-lang-v1_0:
+LICENSE
+lexicon-gb-en.txt
+lexicon-us-en.txt
+model.int8.onnx
+tokens.txt
+voices.bin

@@ -1,0 +1,27 @@
+                android.subText=null
+                android.showChronometer=Boolean (false)
+                android.text=String (You reached the Market)
+                android.progress=Integer (0)
+                android.progressMax=Integer (0)
+                android.appInfo=ApplicationInfo (ApplicationInfo{39bae8d dev.bkar81.nudgely.debug})
+                android.showWhen=Boolean (true)
+                android.largeIcon=null
+                android.infoText=null
+                android.progressIndeterminate=Boolean (false)
+                android.remoteInputHistory=null
+            }
+      publicNotification=
+--
+                android.subText=null
+                android.showChronometer=Boolean (false)
+                android.text=String (You reached the Market)
+                android.progress=Integer (0)
+                android.progressMax=Integer (0)
+                android.appInfo=ApplicationInfo (ApplicationInfo{509ceaf dev.bkar81.nudgely.debug})
+                android.showWhen=Boolean (true)
+                android.largeIcon=null
+                android.infoText=null
+                android.progressIndeterminate=Boolean (false)
+                android.remoteInputHistory=null
+            }
+      publicNotification=

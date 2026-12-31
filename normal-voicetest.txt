@@ -1,0 +1,12 @@
+k:3 ok samples=193954 sr=24000 secs=8.08 took_ms=9274
+k:16 ok samples=220612 sr=24000 secs=9.19 took_ms=9048
+k:21 ok samples=212992 sr=24000 secs=8.87 took_ms=9746
+k:26 ok samples=234187 sr=24000 secs=9.76 took_ms=9030
+play k:3 try1 sent=193954 played=193954 ms=8210
+play k:3 try2 sent=193954 played=193954 ms=8158
+sayas k:3 prepared="Call Kaar-thick about the car loan." off_secs=1.74 on_secs=1.74 same=false
+alarm k:3 audio_secs=4.99 sent=119766 played=119766 ended_after_ms=5932
+migrate old=[] new=[10, 1440] default=[10, 1440]
+early made text="In 2 minutes. Pay the school fees" secs=2.01
+early set at=60s_after_start due=180s
+early rang "In 2 minutes. Pay the school fees" voice=k:3 sent=48205 played=48205 ended_after_ms=3009

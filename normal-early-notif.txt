@@ -1,0 +1,5 @@
+                android.title=String (⏰ Pay the school fees)
+                android.text=String (In 2 minutes · Today 5:32 PM)
+--- at the time ---
+                android.title=String (⏰ Pay the school fees)
+                android.text=String (Due 5:32 PM)

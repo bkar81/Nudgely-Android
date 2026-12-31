@@ -1,0 +1,38 @@
+    NotificationRecord(0x0dc46d16: pkg=dev.bkar81.nudgely.debug user=UserHandle{0} id=2147483647 tag=ranker_group importance=4 key=0|dev.bkar81.nudgely.debug|2147483647|ranker_group|10192|ranker_group: Notification(channel=reminders shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x710 color=0xfff26b2b groupKey=ranker_group vis=PRIVATE))
+      uid=10192 userId=0
+      opPkg=dev.bkar81.nudgely.debug
+      icon=Icon(typ=RESOURCE pkg=dev.bkar81.nudgely.debug id=0x7f07001f)
+      flags=0x710
+      originalFlags=0x710
+      pri=0
+      key=0|dev.bkar81.nudgely.debug|2147483647|ranker_group|10192|ranker_group
+      seen=false
+      groupKey=0|dev.bkar81.nudgely.debug|g:ranker_group
+      notification=
+            fullscreenIntent=null
+--
+    NotificationRecord(0x06bf706d: pkg=dev.bkar81.nudgely.debug user=UserHandle{0} id=-2026094653 tag=null importance=4 key=0|dev.bkar81.nudgely.debug|-2026094653|null|10192: Notification(channel=reminders shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xfff26b2b category=reminder actions=3 vis=PRIVATE))
+      uid=10192 userId=0
+      opPkg=dev.bkar81.nudgely.debug
+      icon=Icon(typ=RESOURCE pkg=dev.bkar81.nudgely.debug id=0x7f07001f)
+      flags=0x10
+      originalFlags=0x10
+      pri=1
+      key=0|dev.bkar81.nudgely.debug|-2026094653|null|10192
+      seen=true
+      groupKey=0|dev.bkar81.nudgely.debug|g:ranker_group
+      notification=
+            fullscreenIntent=null
+--
+    NotificationRecord(0x010a28a7: pkg=dev.bkar81.nudgely.debug user=UserHandle{0} id=-722981277 tag=null importance=4 key=0|dev.bkar81.nudgely.debug|-722981277|null|10192: Notification(channel=reminders shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0xfff26b2b category=reminder actions=3 vis=PRIVATE))
+      uid=10192 userId=0
+      opPkg=dev.bkar81.nudgely.debug
+      icon=Icon(typ=RESOURCE pkg=dev.bkar81.nudgely.debug id=0x7f07001f)
+      flags=0x10
+      originalFlags=0x10
+      pri=1
+      key=0|dev.bkar81.nudgely.debug|-722981277|null|10192
+      seen=true
+      groupKey=0|dev.bkar81.nudgely.debug|g:ranker_group
+      notification=
+            fullscreenIntent=null

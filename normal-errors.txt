@@ -1,0 +1,16 @@
+--------- beginning of main
+12-31 17:20:57.701  5225  5341 E WakeLock: DG:service ** IS FORCE-RELEASED ON TIMEOUT **
+--------- beginning of system
+12-31 17:20:58.394   524   544 E BLASTSyncEngine: WM sent Transaction to organized, but never received commit callback. Application ANR likely to follow.
+12-31 17:21:04.072   524   593 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=1080x1920 ROTATION_0}
+12-31 17:21:04.279   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:04.340   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:08.401   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:08.439   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:09.285   524   817 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=1080x1920 ROTATION_0}
+12-31 17:21:09.556   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:09.588   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:11.319  1821  1821 E A       : disposing SearchServiceClient after timeout []
+12-31 17:21:12.286   524  3429 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-31 17:21:13.630   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:13.656   833   909 E OpenGLRenderer: Unable to match the desired swap behavior.
