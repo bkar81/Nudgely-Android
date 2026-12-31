@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
 
     override fun onResume() {
         super.onResume()
-        Store.bump(); Alerts.fireDue(this)
+        Store.bump(); Alerts.fireDue(this); Alerts.fireEarly(this)
         if (Google.wasConnected() && !st.demo) { SyncCtl.syncNow(this); loadDay() }
         dev.bkar81.nudgely.widget.NudgelyWidget.update(this)
         // morning briefing on the first open of the day (before noon)
@@ -185,7 +185,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
                 }
             }
         }
-        LaunchedEffect(Unit) { while (true) { delay(10_000); Alerts.fireDue(this@MainActivity) } }
+        LaunchedEffect(Unit) { while (true) { delay(10_000); Alerts.fireDue(this@MainActivity); Alerts.fireEarly(this@MainActivity) } }
         LaunchedEffect(Unit) { App.briefs.collect { w -> if (w == "brief") briefNow() else wrapNow() } }
         LaunchedEffect(Unit) {
             var k = 0

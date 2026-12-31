@@ -97,6 +97,7 @@ object Logic {
         val n = Note(id = uid(), title = r.title, due = r.due, repeat = r.repeat, nag = r.due != null && Store.settings.nag, created = now, updated = now,
             list = r.list.id, prio = r.prio, order = maxOf(now, maxOrder(r.list.id) + 1000), by = Store.myName())
         r.list.seed = false; Store.saveLists()
+        if (n.due != null) dev.bkar81.nudgely.data.Extras.setAlerts(n.id, dev.bkar81.nudgely.data.Extras.defaultAlerts())
         Store.notes.add(n); touch(n)
         return n
     }

@@ -59,11 +59,38 @@ object Extras {
         Store.putStr("noFollow", JSONArray(s.toList()).toString())
     }
 
+    // ---- extra alerts before a reminder, in minutes before its time (the alert at the time always stays) ----
+    /** When this feature arrived on this phone. Reminders made before it keep their single alert. */
+    fun alertsFrom(): Long = Store.str("alertsFrom")?.toLongOrNull() ?: System.currentTimeMillis().also { Store.putStr("alertsFrom", it.toString()) }
+    fun hasOwnAlerts(noteId: String) = obj("noteAlerts").has(noteId)
+    /** The early alerts of a note: its own list, else the Settings default for reminders made since this feature arrived. */
+    fun alertsOf(n: Note): List<Int> {
+        val o = obj("noteAlerts")
+        if (o.has(n.id)) return ints(o.optJSONArray(n.id))
+        return if (n.created < alertsFrom()) emptyList() else defaultAlerts()
+    }
+    fun setAlerts(noteId: String, l: List<Int>) { val o = obj("noteAlerts"); o.put(noteId, JSONArray(clean(l))); Store.putStr("noteAlerts", o.toString()) }
+    fun defaultAlerts(): List<Int> = runCatching { ints(JSONArray(Store.str("defAlerts") ?: "[]")) }.getOrDefault(emptyList())
+    fun saveDefaultAlerts(l: List<Int>) = Store.putStr("defAlerts", JSONArray(clean(l)).toString())
+    fun clean(l: List<Int>) = l.filter { it in 1..(52 * 7 * 1440) }.distinct().sorted()
+    private fun ints(a: JSONArray?): List<Int> = if (a == null) emptyList() else clean((0 until a.length()).map { a.optInt(it) })
+
+    /** Early alerts already given, as "due:minutes", so each rings once for each time the note is due. */
+    fun earlyGiven(noteId: String): Set<String> = obj("earlyGiven").optJSONArray(noteId)?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
+    fun markEarly(noteId: String, keys: Collection<String>, due: Long) {
+        val o = obj("earlyGiven")
+        // keep only the keys for the note's current time, so the file stays small
+        val keep = (earlyGiven(noteId) + keys).filter { it.startsWith("$due:") }
+        o.put(noteId, JSONArray(keep)); Store.putStr("earlyGiven", o.toString())
+    }
+
     /** Removes what belongs to notes that no longer exist. */
     fun tidy() {
         val ids = Store.notes.map { it.id }.toSet()
         val l = links(); if (l.any { it.note !in ids }) saveLinks(l.filter { it.note in ids })
-        val o = obj("noteVoice"); val gone = o.keys().asSequence().filter { it !in ids }.toList(); if (gone.isNotEmpty()) { gone.forEach { o.remove(it) }; Store.putStr("noteVoice", o.toString()) }
+        for (k in listOf("noteVoice", "noteAlerts", "earlyGiven")) {
+            val o = obj(k); val gone = o.keys().asSequence().filter { it !in ids }.toList(); if (gone.isNotEmpty()) { gone.forEach { o.remove(it) }; Store.putStr(k, o.toString()) }
+        }
     }
 
     private fun arr(k: String): List<Any> = runCatching { val a = JSONArray(Store.str(k) ?: "[]"); (0 until a.length()).map { a.get(it) } }.getOrDefault(emptyList())

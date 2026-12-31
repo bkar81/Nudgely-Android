@@ -32,6 +32,14 @@ done
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen edit
 sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/4)) 600
 shot edit-voice 2
+# several alerts per reminder: the list, the Add alert menu and the custom box
+tap_text() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; b=$(adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -F "text=\"$1\"" | head -1 | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/'); [ -n "$b" ] && set -- $b && adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); }
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen alerts
+sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 600; sleep 1
+shot alerts 2
+tap_text "Add alert"; shot alerts-menu 2
+tap_text "Custom…"; shot alerts-custom 2
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen places
 sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 600
 shot today-places 3
@@ -93,6 +101,16 @@ if [ "$NAME" = "normal" ]; then
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es sayAsTest k:3; sleep 40
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen voicechoose; shot voicechoose-ready 4
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceAlarm k:3; sleep 50
+  # an alert 2 minutes before a reminder, rung by the real alarm while Nudgely is in the background
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es earlyTest k:3; sleep 30
+  adb shell input keyevent KEYCODE_HOME
+  adb shell dumpsys alarm | grep -iE "nudgely://|dev.bkar81.nudgely.(EARLY|FIRE)" > "shots/$NAME-alarms.txt" || true
+  sleep 60
+  adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | grep -iE "school|In 2 min" > "shots/$NAME-early-notif.txt" || true
+  adb shell cmd statusbar expand-notifications; sleep 2; adb exec-out screencap -p > "shots/$NAME-early-notif.png"; adb shell cmd statusbar collapse
+  sleep 100
+  echo "--- at the time ---" >> "shots/$NAME-early-notif.txt"
+  adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | grep -iE "school|Due" >> "shots/$NAME-early-notif.txt" || true
   adb exec-out run-as $PKG cat files/voicetest.txt > "shots/$NAME-voicetest.txt" || true
   adb exec-out run-as $PKG cat files/models/kokoro-int8-multi-lang-v1_0/lexicon-extra-us.txt > "shots/$NAME-extra-words.txt" || true
   mkdir -p shots/wav

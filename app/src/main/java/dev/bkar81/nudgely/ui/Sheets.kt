@@ -121,6 +121,8 @@ fun EditSheet(st: UiState) {
     var nag by remember(n.id) { mutableStateOf(n.nag) }
     var notes by remember(n.id) { mutableStateOf(n.notes) }
     var voice by remember(n.id) { mutableStateOf(dev.bkar81.nudgely.data.Extras.voiceOf(n.id)) }
+    // a new note starts with the Settings alerts; an old one keeps its own
+    var early by remember(n.id) { mutableStateOf(if (isNew) dev.bkar81.nudgely.data.Extras.defaultAlerts() else dev.bkar81.nudgely.data.Extras.alertsOf(n)) }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
     Sheet(close) {
@@ -151,6 +153,7 @@ fun EditSheet(st: UiState) {
                 "2880m" to "Every 2 days", "20160m" to "Every 2 weeks", "30m" to "Every 30 min", "60m" to "Every hour", "120m" to "Every 2 hours")
             if (rep.isNotEmpty() && reps.none { it.first == rep }) reps.add(rep to Logic.repTxt(rep))
             Select("Repeat", reps, rep) { rep = it }
+            AlertsEditor("Alerts", early) { early = it }
             Toggle("Nag me", "Ask again every ${s.nagMinutes} min until I tick it off", nag) { nag = it }
         }
         dev.bkar81.nudgely.data.Extras.linkFor(n.id)?.let { k ->
@@ -179,6 +182,7 @@ fun EditSheet(st: UiState) {
                 else { if (due != n.due) { n.due = due; n.lastAlert = null }; n.repeat = rep.ifEmpty { null }; n.nag = nag }
                 n.notes = notes.trim(); n.prio = prio
                 dev.bkar81.nudgely.data.Extras.setVoice(n.id, voice)
+                dev.bkar81.nudgely.data.Extras.setAlerts(n.id, if (has) early else emptyList())
                 if (isNew) { n.list = list; n.order = Logic.maxOrder(list) + 1000; Store.notes.add(n); Logic.touch(n) }
                 else if (list != n.list) Logic.move(n, list) else Logic.touch(n)
                 close()

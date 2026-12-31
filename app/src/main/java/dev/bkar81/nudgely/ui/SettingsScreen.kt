@@ -113,6 +113,9 @@ fun SettingsScreen(a: SettingsActions) {
             }
             Select("\u201cMorning\u201d means", (6..10).map { it to "$it AM" }, s.morningHour) { v -> set { s.morningHour = v } }
             Toggle("Nag new notes", "Keep asking until I tick it off", s.nag) { set { s.nag = it } }
+            var defs by remember { mutableStateOf(dev.bkar81.nudgely.data.Extras.defaultAlerts()) }
+            AlertsEditor("Alerts for new reminders", defs) { defs = it; dev.bkar81.nudgely.data.Extras.saveDefaultAlerts(it) }
+            Text("Every new reminder rings at its time and also at these times before. You can change them in each reminder.", color = pal.muted, fontSize = 12.sp)
             Toggle("Save as soon as I stop talking", "Off: check the text first, then press send", s.autoSave) { set { s.autoSave = it } }
         }
         Section("Your secretary")

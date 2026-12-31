@@ -95,6 +95,33 @@ object Demo {
                 }.onFailure { out.appendText("alarm $v FAIL ${it.message}\n") }
             }
         }
+        i.getStringExtra("earlyTest")?.let { v ->
+            // a reminder with an alert 2 minutes before, rung by the real alarm with the app in the background
+            val out = java.io.File(a.filesDir, "voicetest.txt")
+            val E = dev.bkar81.nudgely.data.Extras
+            // old reminders keep one alert; new ones start with the Settings alerts
+            val old = Note(id = Logic.uid(), title = "Old reminder", due = System.currentTimeMillis() + 86_400_000, created = E.alertsFrom() - 60_000)
+            E.saveDefaultAlerts(listOf(10, 1440))
+            val fresh = Note(id = Logic.uid(), title = "Fresh reminder", due = System.currentTimeMillis() + 86_400_000)
+            out.appendText("migrate old=${E.alertsOf(old)} new=${E.alertsOf(fresh)} default=${E.defaultAlerts()}\n")
+            E.saveDefaultAlerts(emptyList())
+            val now = System.currentTimeMillis()
+            val n = Note(id = Logic.uid(), title = "Pay the school fees", due = now + 180_000, created = now, updated = now)
+            E.setAlerts(n.id, listOf(2)); E.setVoice(n.id, v)
+            dev.bkar81.nudgely.voice.Neural.exec.execute {
+                runCatching {
+                    val text = dev.bkar81.nudgely.alerts.Alerts.earlyText(n, 2)
+                    val (s0, sr) = dev.bkar81.nudgely.voice.Neural.generate(a, v, text)
+                    dev.bkar81.nudgely.voice.Wav.write(dev.bkar81.nudgely.voice.VoiceCache.file(a, v, text), s0, sr)
+                    dev.bkar81.nudgely.voice.Wav.write(java.io.File(a.filesDir, "voicecache/test_early_" + v.replace(':', '_') + ".wav"), s0, sr)
+                    out.appendText("early made text=\"$text\" secs=${"%.2f".format(s0.size / sr.toDouble())}\n")
+                }.onFailure { out.appendText("early FAIL ${it.message}\n") }
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    Store.notes.add(n); App.changed()
+                    out.appendText("early set at=${dev.bkar81.nudgely.alerts.Alarms.nextEarlyAt(n)?.let { (it - now) / 1000 }}s_after_start due=${(n.due!! - now) / 1000}s\n")
+                }
+            }
+        }
         if (i.getStringExtra("screen") != null) { st.edit = null; st.listening = false; st.share = null; st.catEdit = null; st.catNew = false
             st.answer = null; st.placeAsk = null; st.voicePick = false; st.voiceChoose = null; st.sayAsOpen = false; st.signIn = null; st.locAsk = null }
         when (val s = i.getStringExtra("screen")) {
@@ -104,6 +131,7 @@ object Demo {
             "category" -> Store.lists.firstOrNull { it.name == "Shopping list" }?.let { st.openList(it.id) }
             "listening" -> { st.go("home"); st.heard = "Remind me to call the bank tomorrow at 11"; st.listening = true }
             "edit" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { st.edit = it to false } }
+            "alerts" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { dev.bkar81.nudgely.data.Extras.setAlerts(it.id, listOf(30, 1440)); st.edit = it to false } }
             "alert" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "first"))
             "follow" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "follow"))
             "answer" -> { st.go("home"); st.asked = "Anything pending in shopping?"; st.answer = dev.bkar81.nudgely.logic.Assistant.pending("shopping list") }

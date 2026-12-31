@@ -216,3 +216,57 @@ fun BigMic(size: Dp = 128.dp, onClick: () -> Unit) {
         }
     }
 }
+
+/** Alerts like a calendar: "At the time" always, plus any number of early ones, each with an × to remove it. */
+@Composable
+fun AlertsEditor(label: String, list: List<Int>, atTime: Boolean = true, onChange: (List<Int>) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    var custom by remember { mutableStateOf(false) }
+    val txt = dev.bkar81.nudgely.logic.AlertText
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        if (label.isNotEmpty()) Text(label, color = pal.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 2.dp))
+        if (atTime) AlertLine(true, "At the time", null)
+        list.sorted().forEachIndexed { i, m -> AlertLine(!atTime && i == 0, txt.label(m)) { onChange(list - m) } }
+        Box {
+            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).clickable { menu = true }, verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(32.dp)) { Ico("plus", 18.dp, pal.pText) }
+                Text("Add alert", color = pal.pText, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+            DropdownMenu(menu, { menu = false }, containerColor = pal.card) {
+                txt.PRESETS.filter { it !in list }.forEach { m ->
+                    DropdownMenuItem(text = { Text(txt.label(m), color = pal.text) }, onClick = { menu = false; onChange(dev.bkar81.nudgely.data.Extras.clean(list + m)) })
+                }
+                DropdownMenuItem(text = { Text("Custom\u2026", color = pal.pText, fontWeight = FontWeight.SemiBold) }, onClick = { menu = false; custom = true })
+            }
+        }
+    }
+    if (custom) {
+        var num by remember { mutableStateOf("2") }
+        var unit by remember { mutableStateOf(60) }
+        val k = num.toIntOrNull() ?: 0
+        val mins = k * unit
+        androidx.compose.material3.AlertDialog(onDismissRequest = { custom = false }, containerColor = pal.card,
+            title = { Text("Custom alert", color = pal.text, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                        Field("How long before", num, { v -> num = v.filter { it.isDigit() }.take(3) }, "2", modifier = Modifier.weight(1f),
+                            keyboard = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                        Select("", txt.UNITS, unit, Modifier.weight(1.2f)) { unit = it }
+                    }
+                    Text(if (mins in 1..(52 * 7 * 1440)) txt.label(mins) else "Type a number from 1", color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            },
+            confirmButton = { TextButton({ if (mins in 1..(52 * 7 * 1440)) { custom = false; onChange(dev.bkar81.nudgely.data.Extras.clean(list + mins)) } }) { Text("Add", color = pal.pText, fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton({ custom = false }) { Text("Cancel", color = pal.muted) } })
+    }
+}
+
+@Composable
+private fun AlertLine(first: Boolean, t: String, remove: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(32.dp)) { if (first) Ico("bell", 20.dp, pal.muted) }
+        Text(t, color = pal.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        if (remove != null) RoundBtn("x", "Remove $t", 40.dp, pal.muted) { remove() }
+    }
+}

@@ -58,7 +58,8 @@ object VoiceCache {
         val links = Extras.activeLinks().map { it.note }.toSet()
         Store.notes.filter { !it.done && ((it.due != null && it.due!! < now + 3 * DAYMS) || it.id in links) }.sortedBy { it.due ?: now }.take(60).forEach { n ->
             val v = voiceFor(ctx, n); if (v == "system") return@forEach
-            listOf(ringText(n), followText(n)).forEach { t -> out.add(Triple(v, t, file(ctx, v, t))) }
+            val early = if (n.due != null) Extras.alertsOf(n).map { dev.bkar81.nudgely.alerts.Alerts.earlyText(n, it) } else emptyList()
+            (listOf(ringText(n), followText(n)) + early).forEach { t -> out.add(Triple(v, t, file(ctx, v, t))) }
         }
         return out
     }

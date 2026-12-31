@@ -75,6 +75,61 @@ object Alerts {
         return out
     }
 
+    /** Early alerts ("30 minutes before") that should ring now, as note and minutes before. Each rings once. */
+    fun fireEarly(ctx: Context): List<Pair<Note, Int>> {
+        val now = System.currentTimeMillis(); val out = mutableListOf<Pair<Note, Int>>()
+        for (n in Store.notes.toList()) {
+            val due = n.due ?: continue
+            if (n.done || due <= now || !Store.listOf(n).alerts) continue
+            val offs = Extras.alertsOf(n); if (offs.isEmpty()) continue
+            val now1 = dev.bkar81.nudgely.logic.AlertText.dueNow(offs, due, n.updated, Extras.earlyGiven(n.id), now)
+            if (now1.isEmpty()) continue
+            // if several came at once (the phone was asleep), say only the nearest one
+            Extras.markEarly(n.id, now1.map { "$due:$it" }, due)
+            out.add(n to now1.min())
+        }
+        out.forEach { (n, m) -> notifyEarly(ctx, n, m) }
+        if (out.isNotEmpty() && App.visible > 0) {
+            val (n, m) = out.first()
+            App.toast("⏰ " + dev.bkar81.nudgely.logic.AlertText.label(m).replaceFirstChar { it.uppercase() } + ": " + n.title)
+            Voice.speak(earlyText(n, m), voice = VoiceCache.voiceFor(ctx, n))
+        }
+        return out
+    }
+
+    fun earlyText(n: Note, m: Int) = dev.bkar81.nudgely.logic.AlertText.spoken(m, n.title, Logic.fmtTime(n.due ?: 0))
+
+    /** Reads an early alert aloud when the app is closed, in the note's own voice. */
+    fun speakEarly(ctx: Context, e: List<Pair<Note, Int>>, pending: android.content.BroadcastReceiver.PendingResult? = null) {
+        val s = Store.settings
+        val am = ctx.getSystemService(AudioManager::class.java)
+        if (e.isEmpty() || App.visible > 0 || !s.readAloud || !s.speakClosed || am.ringerMode != AudioManager.RINGER_MODE_NORMAL) { pending?.finish(); return }
+        val (n, m) = e.first()
+        val t0 = System.currentTimeMillis()
+        Voice.speakAlarm(ctx.applicationContext, earlyText(n, m), VoiceCache.voiceFor(ctx, n)) {
+            if (dev.bkar81.nudgely.BuildConfig.DEBUG) runCatching {
+                val (sent, played) = dev.bkar81.nudgely.voice.Neural.lastPlay
+                java.io.File(ctx.filesDir, "voicetest.txt").appendText("early rang \"${earlyText(n, m)}\" voice=${VoiceCache.voiceFor(ctx, n)} sent=$sent played=$played ended_after_ms=${System.currentTimeMillis() - t0}\n")
+            }
+            runCatching { pending?.finish() }
+        }
+    }
+
+    fun notifyEarly(ctx: Context, n: Note, m: Int) {
+        if (!canNotify(ctx)) return
+        val rid = ("e" + n.id).hashCode()
+        val open = PendingIntent.getActivity(ctx, rid, Intent(ctx, dev.bkar81.nudgely.MainActivity::class.java).setData(Uri.parse("nudgely://early/" + n.id))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val due = n.due ?: return
+        val b = NotificationCompat.Builder(ctx, CH).setSmallIcon(R.drawable.ic_stat_bell).setColor(0xFFF26B2B.toInt())
+            .setContentTitle("⏰ " + n.title)
+            .setContentText("In " + dev.bkar81.nudgely.logic.AlertText.span(m) + " · " + Logic.dayLabel(due) + " " + Logic.fmtTime(due))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(open).setAutoCancel(true)
+        if (Store.canEdit(n)) b.addAction(0, "✓ Done", act(ctx, "done", n.id))
+        try { NotificationManagerCompat.from(ctx).notify(rid, b.build()) } catch (_: SecurityException) {}
+    }
+
     /** Reads fired reminders aloud when the app is closed (in the note's own voice when its speech is ready). */
     fun speakFired(ctx: Context, fired: List<Note>, prefix: String = "", pending: android.content.BroadcastReceiver.PendingResult? = null) {
         val s = Store.settings
@@ -118,7 +173,7 @@ object Alerts {
         Intent(ctx, ActionReceiver::class.java).setAction("dev.bkar81.nudgely.$a").putExtra("id", id).setData(Uri.parse("nudgely://$a/$id")),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun cancel(ctx: Context, id: String) { NotificationManagerCompat.from(ctx).cancel(id.hashCode()); queue.remove(id) }
+    fun cancel(ctx: Context, id: String) { NotificationManagerCompat.from(ctx).run { cancel(id.hashCode()); cancel(("e" + id).hashCode()) }; queue.remove(id) }
 
     /** Done / snooze / tomorrow from a notification or the alert screen. */
     fun apply(ctx: Context, action: String, id: String, minutes: Int? = null): String? {
@@ -155,8 +210,37 @@ object Alarms {
         return maxOf(la + gap, now + 1_000)
     }
 
+    private const val EKEY = "earlyAlarmIds"
+    private fun epi(ctx: Context, id: String, flags: Int): PendingIntent? = PendingIntent.getBroadcast(ctx, ("e" + id).hashCode(),
+        Intent(ctx, AlarmReceiver::class.java).setAction("dev.bkar81.nudgely.EARLY").setData(Uri.parse("nudgely://e/$id")), flags or PendingIntent.FLAG_IMMUTABLE)
+
+    /** When this note's next early alert rings, or null. */
+    fun nextEarlyAt(n: Note, now: Long = System.currentTimeMillis()): Long? {
+        val due = n.due ?: return null
+        if (n.done || due <= now || !Store.listOf(n).alerts) return null
+        val offs = Extras.alertsOf(n); if (offs.isEmpty()) return null
+        return dev.bkar81.nudgely.logic.AlertText.nextAt(offs, due, n.updated, Extras.earlyGiven(n.id), now)
+    }
+
+    private fun arm(am: AlarmManager, at: Long, p: PendingIntent, exact: Boolean) {
+        try {
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p)
+        } catch (_: SecurityException) { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p) }
+    }
+
     fun rescheduleAll(ctx: Context) {
         val am = ctx.getSystemService(AlarmManager::class.java)
+        run {
+            val old = (Store.str(EKEY) ?: "").split(",").filter { it.isNotEmpty() }.toSet()
+            val now = System.currentTimeMillis(); val set = mutableSetOf<String>(); val exact = canExact(ctx)
+            for (n in Store.notes) {
+                val at = nextEarlyAt(n, now) ?: continue
+                val p = epi(ctx, n.id, PendingIntent.FLAG_UPDATE_CURRENT) ?: continue
+                arm(am, at, p, exact); set.add(n.id)
+            }
+            (old - set).forEach { id -> epi(ctx, id, PendingIntent.FLAG_NO_CREATE)?.let { am.cancel(it); it.cancel() } }
+            Store.putStr(EKEY, set.joinToString(","))
+        }
         val old = (Store.str(KEY) ?: "").split(",").filter { it.isNotEmpty() }.toSet()
         val now = System.currentTimeMillis(); val set = mutableSetOf<String>()
         val exact = canExact(ctx)
@@ -177,8 +261,9 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Store.init(ctx.applicationContext)
         val fired = Alerts.fireDue(ctx)
+        val early = Alerts.fireEarly(ctx)
         Alarms.rescheduleAll(ctx)
-        if (fired.isEmpty()) return
+        if (fired.isEmpty()) { if (early.isNotEmpty()) Alerts.speakEarly(ctx, early, pending = goAsync()); return }
         // read it out loud: "Reminder. Buy a milk packet." or "Did you buy the milk packet?"
         Alerts.speakFired(ctx, fired, pending = goAsync())
     }
@@ -202,6 +287,7 @@ class BootReceiver : BroadcastReceiver() {
         Store.init(ctx.applicationContext)
         Alarms.rescheduleAll(ctx)
         Alerts.fireDue(ctx)
+        Alerts.fireEarly(ctx)
         dev.bkar81.nudgely.brief.Briefing.schedule(ctx)
         dev.bkar81.nudgely.places.Places.register(ctx, force = true)
         dev.bkar81.nudgely.widget.NudgelyWidget.update(ctx)

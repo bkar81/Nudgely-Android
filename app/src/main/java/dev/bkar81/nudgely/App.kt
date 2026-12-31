@@ -17,6 +17,7 @@ class App : Application() {
         super.onCreate()
         ctx = applicationContext
         Store.init(this)
+        dev.bkar81.nudgely.data.Extras.alertsFrom()   // reminders made before this keep their one alert
         Alerts.channel(this)
         SyncCtl.periodic(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
