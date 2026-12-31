@@ -40,6 +40,10 @@ shot alerts 2
 tap_text "Add alert"; shot alerts-menu 2
 tap_text "Custom…"; shot alerts-custom 2
 adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen settingsalerts; sleep 3
+for k in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml | grep -q 'text="Add alert"' && break; adb shell input swipe $((W/2)) $((H*7/10)) $((W/2)) $((H*4/10)) 500; sleep 1; done
+adb shell input swipe $((W/2)) $((H*6/10)) $((W/2)) $((H*4/10)) 500
+shot settings-alerts 2
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen places
 sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 600
 shot today-places 3
@@ -105,6 +109,14 @@ if [ "$NAME" = "normal" ]; then
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es earlyTest k:3; sleep 30
   adb shell input keyevent KEYCODE_HOME
   adb shell dumpsys alarm | grep -iE "nudgely://|dev.bkar81.nudgely.(EARLY|FIRE)" > "shots/$NAME-alarms.txt" || true
+  # a restart: stopping the app removes its alarms; the start-up broadcast must set them again
+  adb shell am force-stop $PKG
+  echo "after stop: early alarms=$(adb shell dumpsys alarm | grep -c 'nudgely.EARLY')" >> "shots/$NAME-alarms.txt"
+  adb root >/dev/null 2>&1; adb wait-for-device; sleep 2
+  adb shell am broadcast -a android.intent.action.BOOT_COMPLETED -f 32 -p $PKG >> "shots/$NAME-alarms.txt" 2>&1 || true
+  sleep 4
+  e=$(adb shell dumpsys alarm | grep -c 'nudgely.EARLY'); echo "after restart broadcast: early alarms=$e" >> "shots/$NAME-alarms.txt"
+  if [ "$e" = "0" ]; then adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity; sleep 3; adb shell input keyevent KEYCODE_HOME; echo "restart broadcast not allowed; reopened app" >> "shots/$NAME-alarms.txt"; fi
   sleep 60
   adb shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | grep -iE "school|In 2 min" > "shots/$NAME-early-notif.txt" || true
   adb shell cmd statusbar expand-notifications; sleep 2; adb exec-out screencap -p > "shots/$NAME-early-notif.png"; adb shell cmd statusbar collapse

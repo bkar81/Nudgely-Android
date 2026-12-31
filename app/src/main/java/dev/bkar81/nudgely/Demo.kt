@@ -131,7 +131,10 @@ object Demo {
             "category" -> Store.lists.firstOrNull { it.name == "Shopping list" }?.let { st.openList(it.id) }
             "listening" -> { st.go("home"); st.heard = "Remind me to call the bank tomorrow at 11"; st.listening = true }
             "edit" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { st.edit = it to false } }
-            "alerts" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { dev.bkar81.nudgely.data.Extras.setAlerts(it.id, listOf(30, 1440)); st.edit = it to false } }
+            "alerts" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { n -> dev.bkar81.nudgely.data.Extras.setAlerts(n.id, listOf(30, 1440))
+                // opened a moment later, so the sheet reads the alerts afresh
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ st.edit = n to false }, 800) } }
+            "settingsalerts" -> { dev.bkar81.nudgely.data.Extras.saveDefaultAlerts(listOf(30)); Store.bump(); st.go("settings") }
             "alert" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "first"))
             "follow" -> a.startActivity(Intent(a, AlertActivity::class.java).putExtra("demo", "follow"))
             "answer" -> { st.go("home"); st.asked = "Anything pending in shopping?"; st.answer = dev.bkar81.nudgely.logic.Assistant.pending("shopping list") }
