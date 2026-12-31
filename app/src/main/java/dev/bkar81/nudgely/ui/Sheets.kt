@@ -161,7 +161,7 @@ fun EditSheet(st: UiState) {
                 Text("Remove", Modifier.clip(RoundedCornerShape(10.dp)).clickable { dev.bkar81.nudgely.data.Extras.dropLink(n.id); dev.bkar81.nudgely.places.Places.register(App.ctx); Store.bump() }.padding(8.dp), color = pal.pText, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
-        VoiceSelect("Voice for this reminder", voice, withDefault = true) { voice = it }
+        VoiceField(st, "Voice for this reminder", voice, if (title.isBlank()) "" else "Reminder. " + title) { voice = it }
         Field("Notes", notes, { notes = it }, "Optional details", singleLine = false)
         if (Store.sharedList(l0) && !isNew) whoLine(n)?.let { Text(it, color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) }
         Spacer(Modifier.height(12.dp))

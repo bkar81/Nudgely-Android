@@ -39,9 +39,14 @@ class UiState {
     var locBusy by mutableStateOf(false)
     var locAsk by mutableStateOf<(() -> Unit)?>(null)
     var voicePick by mutableStateOf(false)
+    var voiceChoose by mutableStateOf<VoiceChoice?>(null)
+    var sayAsOpen by mutableStateOf(false)
     var signIn by mutableStateOf<dev.bkar81.nudgely.google.SignInProblem?>(null)
     var demo = false
 
     fun go(v: String) { view = v; query = "" }
     fun openList(id: String) { curList = id; view = "list"; listInput = "" }
 }
+
+/** The voice list opened for one reminder: its current voice ("" = Settings), the text its Play buttons read, and what to do with the pick. */
+class VoiceChoice(val value: String, val withDefault: Boolean, val text: String, val onPick: (String) -> Unit)

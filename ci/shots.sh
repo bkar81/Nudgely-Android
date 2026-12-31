@@ -25,10 +25,13 @@ sleep 3; adb shell input swipe $((W*9/10)) $((H*3/4)) $((W*9/10)) $((H/6)) 700; 
 shot today-notes 3
 
 # 1.0.1 secretary screens
-for s in answer agenda brief wrap placeask voices signin locask; do
+for s in answer agenda brief wrap placeask voices voicechoose sayas signin locask; do
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen "$s"
   shot "$s"
 done
+adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen edit
+sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/4)) 600
+shot edit-voice 2
 adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen places
 sleep 3; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/5)) 600; sleep 1; adb shell input swipe $((W/2)) $((H*4/5)) $((W/2)) $((H/3)) 600
 shot today-places 3
@@ -87,6 +90,8 @@ if [ "$NAME" = "normal" ]; then
   for v in k:3 k:16 k:21 k:26; do adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGen "$v"; sleep 40; done
   # sound must reach the speaker: play twice after a stop, like the Play button
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voicePlay k:3; sleep 30
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es sayAsTest k:3; sleep 40
+  adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es screen voicechoose; shot voicechoose-ready 4
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceAlarm k:3; sleep 50
   adb exec-out run-as $PKG cat files/voicetest.txt > "shots/$NAME-voicetest.txt" || true
   adb exec-out run-as $PKG cat files/models/kokoro-int8-multi-lang-v1_0/lexicon-extra-us.txt > "shots/$NAME-extra-words.txt" || true

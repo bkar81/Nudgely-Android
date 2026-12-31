@@ -61,7 +61,7 @@ object Voice {
         t.language = locale(); t.setSpeechRate(Store.settings.rate)
         val id = "u" + System.nanoTime()
         after?.let { done[id] = it; main.postDelayed({ done.remove(id)?.invoke() }, 15_000) }
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        t.speak(SpeechText.sayAs(text), TextToSpeech.QUEUE_FLUSH, null, id)
     }
     fun stop() { tts?.stop(); Neural.stop() }
 
@@ -95,7 +95,7 @@ object Voice {
                 override fun onDone(id: String?) { main.post { end() } }
                 @Deprecated("old") override fun onError(id: String?) { main.post { end() } }
             })
-            main.postDelayed({ x.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bg") }, 900) // let the notification sound play first
+            main.postDelayed({ x.speak(SpeechText.sayAs(text), TextToSpeech.QUEUE_FLUSH, null, "bg") }, 900) // let the notification sound play first
         }
     }
 

@@ -53,6 +53,40 @@ data class NVoice(val sid: Int, val key: String) {
     val british get() = key[0] == 'b'
     val label get() = (if (british) "British" else "American") + " \u00b7 " + (if (female) "female" else "male")
     val id get() = "k:$sid"
+    /** How it sounds, measured from the same sentence in every voice (pitch, pace, how much the tone moves). */
+    val desc get() = DESC[key] ?: ""
+    companion object {
+        val DESC = mapOf(
+        "af_alloy" to "Low voice, steady, natural",
+        "af_aoede" to "Medium voice, quick, natural",
+        "af_bella" to "High voice, quick, even",
+        "af_heart" to "High voice, quick, even",
+        "af_jessica" to "High voice, quick, lively",
+        "af_kore" to "Low voice, quick, natural",
+        "af_nicole" to "Low voice, slow, lively",
+        "af_nova" to "Low voice, steady, even",
+        "af_river" to "Medium voice, steady, even",
+        "af_sarah" to "Medium voice, steady, natural",
+        "af_sky" to "Medium voice, steady, natural",
+        "am_adam" to "Medium voice, quick, even",
+        "am_echo" to "Deep voice, slow, lively",
+        "am_eric" to "Light voice, quick, natural",
+        "am_fenrir" to "Light voice, quick, lively",
+        "am_liam" to "Medium voice, steady, lively",
+        "am_michael" to "Medium voice, steady, natural",
+        "am_onyx" to "Deep voice, steady, lively",
+        "am_puck" to "Medium voice, quick, lively",
+        "am_santa" to "Light voice, slow, lively",
+        "bf_alice" to "High voice, slow, natural",
+        "bf_emma" to "Medium voice, steady, even",
+        "bf_isabella" to "High voice, steady, even",
+        "bf_lily" to "Medium voice, slow, natural",
+        "bm_daniel" to "Medium voice, steady, natural",
+        "bm_fable" to "Medium voice, slow, lively",
+        "bm_george" to "Light voice, slow, natural",
+        "bm_lewis" to "Deep voice, steady, natural"
+        )
+    }
 }
 
 object Models {

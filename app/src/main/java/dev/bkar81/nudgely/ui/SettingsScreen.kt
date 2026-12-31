@@ -35,7 +35,7 @@ import dev.bkar81.nudgely.google.Google
 interface SettingsActions {
     fun connect(); fun disconnect(); fun syncNow(); fun askNotifications(); fun askExact(); fun testAlert(); fun testVoice()
     fun exportBackup(); fun importBackup(); fun clearDone(); fun voiceSettings()
-    fun turnOnPlaces(); fun turnOffPlaces(); fun openVoices(); fun briefNow(); fun wrapNow(); fun timesChanged()
+    fun turnOnPlaces(); fun turnOffPlaces(); fun openVoices(); fun openSayAs(); fun briefNow(); fun wrapNow(); fun timesChanged()
 }
 
 private fun hourName(h: Int) = when { h == 0 -> "12 AM"; h < 12 -> "$h AM"; h == 12 -> "12 PM"; else -> "${h - 12} PM" }
@@ -159,6 +159,13 @@ fun SettingsScreen(a: SettingsActions) {
                     Text(dev.bkar81.nudgely.voice.Neural.name(ctx, s.voice), color = pal.muted, fontSize = 13.sp)
                 }
                 PrimaryBtn("Choose", "speaker", small = true) { a.openVoices() }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Say it as", fontWeight = FontWeight.SemiBold, color = pal.text, fontSize = 15.sp)
+                    Text(dev.bkar81.nudgely.data.Extras.sayAs().size.let { if (it == 0) "Fix how a voice says a word" else "$it word" + (if (it == 1) "" else "s") + " fixed" }, color = pal.muted, fontSize = 13.sp)
+                }
+                GhostBtn("Open", "edit") { a.openSayAs() }
             }
             Toggle("Read reminders aloud", "Uses your phone\u2019s built-in voice", s.readAloud) { set { s.readAloud = it } }
             Toggle("Listen for my answer", "On the alert screen, say \u201cdone\u201d, \u201csnooze 10 minutes\u201d or \u201ctomorrow\u201d", s.listenReply) { set { s.listenReply = it } }

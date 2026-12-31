@@ -30,9 +30,22 @@ object SpeechText {
 
     private fun year(y: Int): String = if (y in 2000..2009) words(y.toLong()) else if (y in 1100..2099) words((y / 100).toLong()) + " " + (if (y % 100 == 0) "hundred" else if (y % 100 < 10) "oh " + words((y % 100).toLong()) else words((y % 100).toLong())) else words(y.toLong())
 
+    /** The person's "say it as" fixes: a word or phrase, and how Nudgely should say it. Set from Settings. */
+    @Volatile var rules: List<Pair<String, String>> = emptyList()
+
+    /** Applies the "say it as" fixes, whole words only, in any letter case. Used for every voice, the Android one too. */
+    fun sayAs(text: String, r: List<Pair<String, String>> = rules): String {
+        var t = text
+        for ((w, say) in r.sortedByDescending { it.first.length }) {
+            val word = w.trim(); if (word.isEmpty() || say.isBlank()) continue
+            t = t.replace(Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(word) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE), Regex.escapeReplacement(say.trim()))
+        }
+        return t
+    }
+
     /** Text ready for a neural voice: "Dentist at 5:30 PM, ₹500" → "Dentist at five thirty P M, five hundred rupees" */
     fun prepare(text: String): String {
-        var t = " " + text.replace('\u2019', '\'').replace('\u00b7', ',').replace(Regex("[\u201c\u201d\"]"), "") + " "
+        var t = " " + sayAs(text).replace('\u2019', '\'').replace('\u00b7', ',').replace(Regex("[\u201c\u201d\"]"), "") + " "
         t = t.replace("&", " and ").replace(Regex("(?<=\\d)\\s*%"), " percent")
         t = t.replace(Regex("(?:\u20b9|rs\\.?|inr)\\s*(\\d[\\d,]*(?:\\.\\d+)?)", RegexOption.IGNORE_CASE)) { m -> m.groupValues[1] + " rupees" }
         t = t.replace(Regex("\\$\\s*(\\d[\\d,]*(?:\\.\\d+)?)")) { m -> m.groupValues[1] + " dollars" }

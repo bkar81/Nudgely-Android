@@ -46,6 +46,22 @@ object Demo {
                 }.onFailure { out.appendText("$v FAIL ${it.javaClass.simpleName}: ${it.message}\n") }
             }
         }
+        i.getStringExtra("sayAsTest")?.let { v ->
+            // a "say it as" fix must change what the voice says: same sentence, with and without the fix
+            dev.bkar81.nudgely.voice.Neural.exec.execute {
+                val out = java.io.File(a.filesDir, "voicetest.txt")
+                runCatching {
+                    val text = "Call Karthik about the car loan."
+                    dev.bkar81.nudgely.data.Extras.saveSayAs(emptyList())
+                    val (s1, sr) = dev.bkar81.nudgely.voice.Neural.generate(a, v, text)
+                    dev.bkar81.nudgely.data.Extras.saveSayAs(listOf("Karthik" to "Kaar-thick"))
+                    val (s2, _) = dev.bkar81.nudgely.voice.Neural.generate(a, v, text)
+                    dev.bkar81.nudgely.voice.Wav.write(java.io.File(a.filesDir, "voicecache/test_sayas_off.wav"), s1, sr)
+                    dev.bkar81.nudgely.voice.Wav.write(java.io.File(a.filesDir, "voicecache/test_sayas_on.wav"), s2, sr)
+                    out.appendText("sayas $v prepared=\"${dev.bkar81.nudgely.voice.SpeechText.prepare(text)}\" off_secs=${"%.2f".format(s1.size / sr.toDouble())} on_secs=${"%.2f".format(s2.size / sr.toDouble())} same=${s1.contentEquals(s2)}\n")
+                }.onFailure { out.appendText("sayas $v FAIL ${it.message}\n") }
+            }
+        }
         i.getStringExtra("voicePlay")?.let { v ->
             // plays the test file twice, each time after a stop, the way the Play button does; records what reached the speaker
             dev.bkar81.nudgely.voice.Neural.exec.execute {
@@ -80,7 +96,7 @@ object Demo {
             }
         }
         if (i.getStringExtra("screen") != null) { st.edit = null; st.listening = false; st.share = null; st.catEdit = null; st.catNew = false
-            st.answer = null; st.placeAsk = null; st.voicePick = false; st.signIn = null; st.locAsk = null }
+            st.answer = null; st.placeAsk = null; st.voicePick = false; st.voiceChoose = null; st.sayAsOpen = false; st.signIn = null; st.locAsk = null }
         when (val s = i.getStringExtra("screen")) {
             null -> {}
             "today" -> st.go("home")
@@ -98,6 +114,9 @@ object Demo {
             "places" -> { places(); st.go("home") }
             "locask" -> { st.go("settings"); st.locAsk = {} }
             "voices" -> { st.go("settings"); st.voicePick = true }
+            "voicechoose" -> { st.go("upcoming"); Store.notes.firstOrNull { it.title.startsWith("Revise") }?.let { n -> st.edit = n to false
+                st.voiceChoose = dev.bkar81.nudgely.ui.VoiceChoice("", true, "Reminder. " + n.title) {} } }
+            "sayas" -> { st.go("settings"); if (dev.bkar81.nudgely.data.Extras.sayAs().isEmpty()) dev.bkar81.nudgely.data.Extras.saveSayAs(listOf("Karthik" to "Kaar-thick", "EMI" to "E M I")); st.sayAsOpen = true }
             "signin" -> { st.go("settings"); st.signIn = dev.bkar81.nudgely.google.SignInError.explain(a,
                 com.google.android.gms.common.api.ApiException(com.google.android.gms.common.api.Status(10)), false) }
             "widget" -> a.startActivity(Intent().setClassName(a, "dev.bkar81.nudgely.WidgetPreviewActivity"))

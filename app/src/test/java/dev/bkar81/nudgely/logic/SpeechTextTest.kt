@@ -6,6 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpeechTextTest {
+    @Test fun sayAs() {
+        val r = listOf("Karthik" to "Kar-thik", "EMI" to "E M I", "Dr. Rao" to "Doctor Rao")
+        assertEquals("Call Kar-thik about the E M I", SpeechText.sayAs("Call karthik about the emi", r))
+        assertEquals("Karthiks bag", SpeechText.sayAs("Karthiks bag", r))      // whole words only
+        assertEquals("See Doctor Rao at 5", SpeechText.sayAs("See Dr. Rao at 5", r))
+        assertEquals("Call Kar-thik", SpeechText.prepare("Call Karthik").let { SpeechText.sayAs("Call Karthik", r) })
+    }
     @Test fun numbers() {
         assertEquals("Dentist at five thirty P M", SpeechText.prepare("Dentist at 5:30 PM"))
         assertEquals("Wake up at seven A M", SpeechText.prepare("Wake up at 7 am"))

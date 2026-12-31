@@ -189,17 +189,53 @@ fun PlacesList() {
 }
 
 // ---------------- voices ----------------
-/** Voice choices for a drop-down. [withDefault] adds "Same as Settings". */
+/** Plays [text] in voice [id] for a preview: makes it once (kept for the alarm too), then plays it. Returns a problem to show, or null. */
+private suspend fun playPreview(ctx: android.content.Context, id: String, text: String, still: () -> Boolean, started: () -> Unit): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        val f = VoiceCache.file(ctx, id, text)
+        if (!(f.exists() && f.length() > 100)) { val (a, sr) = Neural.generate(ctx, id, text); if (a.isEmpty()) error("the voice made no sound"); Wav.write(f, a, sr) }
+        if (!still()) return@runCatching null
+        withContext(Dispatchers.Main) { started() }
+        Neural.playFile(f, alarm = false)
+        val (sent, played) = Neural.lastPlay
+        if (still() && sent > 0 && played < sent / 2) "the sound didn\u2019t reach the speaker. Check the media volume." else null
+    }.getOrElse { e -> e.message ?: e.javaClass.simpleName }
+}
+
+/** A reminder's own voice: shows the choice with how it sounds, a Play button that reads [text] in it, and opens the voice list. */
 @Composable
-fun VoiceSelect(label: String, value: String, withDefault: Boolean, onChange: (String) -> Unit) {
+fun VoiceField(st: UiState, label: String, value: String, text: String, onChange: (String) -> Unit) {
     Store.rev.intValue
-    val ctx = LocalContext.current
-    val opts = mutableListOf<Pair<String, String>>()
-    if (withDefault) opts.add("" to "Same as Settings (" + Neural.name(ctx, Store.settings.voice) + ")")
-    opts.add("system" to "Android voice")
-    if (Models.ready(ctx, Models.KOKORO)) Models.VOICES.forEach { opts.add(it.id to it.name + " \u00b7 " + it.label) }
-    if (opts.none { it.first == value }) opts.add(value to Neural.name(ctx, value))
-    Select(label, opts, value) { onChange(it) }
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf("") }   // "", making, playing
+    val eff = value.ifEmpty { Store.settings.voice }.let { if (it == "system" || Neural.usable(ctx, it)) it else "system" }
+    val say = text.ifBlank { "Reminder. Buy a milk packet on your way home." }
+    fun play() {
+        if (state != "") { Neural.stop(); dev.bkar81.nudgely.voice.Voice.stop(); state = ""; return }
+        if (eff == "system") { dev.bkar81.nudgely.voice.Voice.speak(say, force = true, voice = "system"); return }
+        Neural.stop(); state = "making"
+        scope.launch {
+            val err = playPreview(ctx, eff, say, { state != "" }) { state = "playing" }
+            if (err != null) App.toast("Couldn\u2019t play that voice: $err")
+            state = ""
+        }
+    }
+    Text(label, color = pal.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.5.dp, pal.line, RoundedCornerShape(14.dp))
+            .clickable { Neural.stop(); st.voiceChoose = VoiceChoice(value, true, say) { onChange(it) } }.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (value.isEmpty()) "Same as Settings (" + Neural.name(ctx, Store.settings.voice) + ")" else Neural.name(ctx, value), color = pal.text, fontSize = 15.sp)
+                Models.voice(eff)?.desc?.takeIf { it.isNotEmpty() }?.let { Text(it, color = pal.muted, fontSize = 12.sp) }
+            }
+            Ico("chev", 18.dp, pal.muted)
+        }
+        Spacer(Modifier.width(8.dp))
+        if (state == "making") Box(Modifier.size(46.dp).clickable { play() }, contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), color = pal.p, strokeWidth = 2.5.dp) }
+        else RoundBtn(if (state == "playing") "stop" else "play", "Hear this reminder in this voice", 46.dp, pal.pText) { play() }
+    }
+    Row { LinkBtn("Fix how a word sounds") { st.sayAsOpen = true } }
 }
 
 @Composable
@@ -224,39 +260,38 @@ private fun PackRow(m: Model, onGet: () -> Unit) {
     }
 }
 
-/** Settings › Voice: pick the voice and hear samples. */
+/** The voice list: in Settings it sets the voice for everything; for a reminder ([UiState.voiceChoose]) it sets that reminder's voice.
+ *  Each voice has a Play button (it reads the reminder's own text when there is one) and a few words on how it sounds. Playing never changes the pick. */
 @Composable
 fun VoicePickerSheet(st: UiState) {
-    if (!st.voicePick) return
+    val choice = st.voiceChoose
+    if (!st.voicePick && choice == null) return
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     Store.rev.intValue
     var playing by remember { mutableStateOf("") }
     var making by remember { mutableStateOf("") }
-    val close = { Neural.stop(); st.voicePick = false }
+    val close = { Neural.stop(); st.voicePick = false; st.voiceChoose = null }
+    val current = choice?.value ?: Store.settings.voice
+    fun textFor(id: String) = choice?.text ?: "Hi, I\u2019m ${Models.voice(id)?.name ?: "Nudgely"}. I\u2019ll remind you to buy the milk packet at 6 PM."
     fun sample(id: String) {
         if (playing == id || making == id) { Neural.stop(); playing = ""; making = ""; return }
-        Neural.stop(); playing = ""; making = id
+        Neural.stop(); playing = ""
+        val v = id.ifEmpty { Store.settings.voice }
+        if (v == "system" || !Neural.usable(ctx, v)) { dev.bkar81.nudgely.voice.Voice.speak(textFor(v), force = true, voice = "system"); return }
+        making = id
         scope.launch {
-            val err = withContext(Dispatchers.IO) {
-                runCatching {
-                    val nm = Models.voice(id)?.name ?: "Nudgely"
-                    val text = "Hi, I\u2019m $nm. I\u2019ll remind you to buy the milk packet at 6 PM."
-                    val f = File(VoiceCache.dir(ctx), "sample_${id.replace(':', '_')}.wav")
-                    if (!f.exists()) { val (a, sr) = Neural.generate(ctx, id, text); if (a.isEmpty()) error("the voice made no sound"); Wav.write(f, a, sr) }
-                    if (making != id) return@runCatching null
-                    withContext(Dispatchers.Main) { making = ""; playing = id }
-                    Neural.playFile(f, alarm = false)
-                    val (sent, played) = Neural.lastPlay
-                    if (playing == id && sent > 0 && played < sent / 2) "the sound didn\u2019t reach the speaker. Check the media volume." else null
-                }.getOrElse { e -> e.message ?: e.javaClass.simpleName }
-            }
+            val err = playPreview(ctx, v, textFor(v), { making == id || playing == id }) { making = ""; playing = id }
             if (err != null) App.toast("Couldn\u2019t play that voice: $err")
             if (playing == id) playing = ""; if (making == id) making = ""
         }
     }
-    fun pick(id: String) { Store.settings.voice = id; Store.saveSettings(); VoiceCache.render(ctx); App.toast("Voice: " + Neural.name(ctx, id)) }
+    fun pick(id: String) {
+        Neural.stop()
+        if (choice != null) { choice.onPick(id); st.voiceChoose = null; return }
+        Store.settings.voice = id; Store.saveSettings(); VoiceCache.render(ctx); App.toast("Voice: " + Neural.name(ctx, id))
+    }
     @Composable fun row(id: String, title: String, sub: String) {
-        val on = Store.settings.voice == id
+        val on = current == id
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) pal.pSoft else Color.Transparent).clickable { pick(id) }.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (on) pal.p else pal.line, CircleShape), contentAlignment = Alignment.Center) {
@@ -264,17 +299,18 @@ fun VoicePickerSheet(st: UiState) {
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) { Text(title, color = pal.text, fontWeight = FontWeight.SemiBold); Text(sub, color = pal.muted, fontSize = 12.sp) }
-            if (id != "system" && making == id) Box(Modifier.size(38.dp).clickable { sample(id) }, contentAlignment = Alignment.Center) {
+            if (making == id) Box(Modifier.size(38.dp).clickable { sample(id) }, contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(22.dp), color = pal.p, strokeWidth = 2.5.dp)
             }
-            else if (id != "system") RoundBtn(if (playing == id) "stop" else "play", "Play a sample of $title", 38.dp, pal.pText) { sample(id) }
-            else RoundBtn("play", "Play a sample", 38.dp, pal.pText) { dev.bkar81.nudgely.voice.Voice.speak("Hi! I\u2019ll remind you to buy the milk packet at 6 PM.", force = true, voice = "system") }
+            else RoundBtn(if (playing == id) "stop" else "play", "Play $title", 38.dp, pal.pText) { sample(id) }
         }
     }
     Sheet(close) {
-        SheetTitle("Choose a voice", close)
-        Text("This voice reads reminders, answers and briefings. Each reminder can also have its own voice: open it and pick one.", color = pal.muted, fontSize = 13.sp)
+        SheetTitle(if (choice != null) "Voice for this reminder" else "Choose a voice", close)
+        Text(if (choice != null) "Tap \u25b6 to hear your reminder in a voice. Tap a voice to choose it." else
+            "This voice reads reminders, answers and briefings. Tap \u25b6 to hear a voice, tap a voice to choose it. Each reminder can also have its own voice.", color = pal.muted, fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
+        if (choice?.withDefault == true) row("", "Same as Settings", Neural.name(ctx, Store.settings.voice))
         row("system", "Android voice", "Built into the phone. Always works.")
         Section("Natural voices (${Models.VOICES.size})")
         if (!Models.ready(ctx, Models.KOKORO)) {
@@ -284,11 +320,56 @@ fun VoicePickerSheet(st: UiState) {
             listOf("American female" to Models.VOICES.filter { !it.british && it.female }, "American male" to Models.VOICES.filter { !it.british && !it.female },
                 "British female" to Models.VOICES.filter { it.british && it.female }, "British male" to Models.VOICES.filter { it.british && !it.female }).forEach { (g, vs) ->
                 Text(g, color = pal.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
-                vs.forEach { v -> row(v.id, v.name, v.label) }
+                vs.forEach { v -> row(v.id, v.name, v.desc) }
             }
             Neural.speed("kokoro")?.let { r -> if (r > 2.5) Text("This phone makes natural speech slowly, so long answers use the Android voice. Reminders still ring in your chosen voice.", color = pal.muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
-        Text("Voices: ${Models.KOKORO.credit}. Speech engine: sherpa-onnx, Apache 2.0.", color = pal.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 14.dp))
+        Row(Modifier.padding(top = 8.dp)) { LinkBtn("Fix how a word sounds") { st.sayAsOpen = true } }
+        Text("Voices: ${Models.KOKORO.credit}. Speech engine: sherpa-onnx, Apache 2.0.", color = pal.muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+    }
+}
+
+/** "Say it as": the person writes a word and how Nudgely should say it. Used by every voice, the Android one too. */
+@Composable
+fun SayAsSheet(st: UiState) {
+    if (!st.sayAsOpen) return
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    var list by remember { mutableStateOf(dev.bkar81.nudgely.data.Extras.sayAs()) }
+    var word by remember { mutableStateOf("") }
+    var say by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val close = { Neural.stop(); st.sayAsOpen = false }
+    val v = (st.voiceChoose?.value ?: "").ifEmpty { Store.settings.voice }.let { if (it == "system" || Neural.usable(ctx, it)) it else "system" }
+    fun hear(t: String) {
+        if (t.isBlank()) return
+        if (v == "system") { dev.bkar81.nudgely.voice.Voice.speak(t, force = true, voice = "system"); return }
+        Neural.stop(); busy = true
+        scope.launch { playPreview(ctx, v, t, { busy }) {}?.let { App.toast("Couldn\u2019t play: $it") }; busy = false }
+    }
+    fun save(l: List<Pair<String, String>>) { list = l; dev.bkar81.nudgely.data.Extras.saveSayAs(l); VoiceCache.render(ctx) }
+    Sheet(close) {
+        SheetTitle("Say it as", close)
+        Text("If a voice says a word wrongly, write the word and how it should sound. Nudgely then says it that way in every voice.", color = pal.muted, fontSize = 13.sp)
+        Spacer(Modifier.height(8.dp))
+        list.forEachIndexed { i, (w, s) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(w, color = pal.text, fontWeight = FontWeight.SemiBold); Text("says \u201c$s\u201d", color = pal.muted, fontSize = 12.sp) }
+                RoundBtn("play", "Hear $w", 38.dp, pal.pText) { hear(s) }
+                RoundBtn("trash", "Remove $w", 38.dp, pal.warn) { save(list.filterIndexed { k, _ -> k != i }) }
+            }
+        }
+        if (list.isEmpty()) Text("No words yet.", color = pal.muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        Field("Word", word, { word = it }, "Karthik")
+        Field("Say it as", say, { say = it }, "Kaar-thick")
+        Text("Write it the way it sounds. Spaces or hyphens between the parts help.", color = pal.muted, fontSize = 12.sp)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostBtn(if (busy) "Making\u2026" else "Hear it", "play", modifier = Modifier.weight(1f)) { hear(say) }
+            PrimaryBtn("Add", "check", enabled = word.isNotBlank() && say.isNotBlank(), modifier = Modifier.weight(1f)) {
+                save(list.filter { !it.first.equals(word.trim(), true) } + (word.trim() to say.trim())); word = ""; say = ""
+                App.toast("Saved. Nudgely will say it that way.")
+            }
+        }
     }
 }
 

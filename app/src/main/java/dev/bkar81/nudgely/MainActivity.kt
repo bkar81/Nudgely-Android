@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
         }
         EditSheet(st); CatSheet(st); ShareSheet(st); JoinDialog(st); ConfirmDialog(st)
         dev.bkar81.nudgely.ui.AnswerSheet(st, this@MainActivity); dev.bkar81.nudgely.ui.PlaceAskSheet(st, this@MainActivity)
-        dev.bkar81.nudgely.ui.LocationDisclosure(st); dev.bkar81.nudgely.ui.VoicePickerSheet(st);
+        dev.bkar81.nudgely.ui.LocationDisclosure(st); dev.bkar81.nudgely.ui.VoicePickerSheet(st); dev.bkar81.nudgely.ui.SayAsSheet(st)
         dev.bkar81.nudgely.ui.SignInDialog(st)
         ListeningOverlay(st, if (st.view == "list") st.curList else null, onStop = { listener?.stop() ?: run { st.listening = false } },
             onCancel = { listener?.cancel(); listener = null; st.listening = false },
@@ -409,6 +409,7 @@ class MainActivity : ComponentActivity(), Actions, SettingsActions, dev.bkar81.n
     override fun turnOnPlacesFromToday() = turnOnPlaces()
     override fun turnOffPlaces() { Store.settings.placesOn = false; Store.saveSettings(); dev.bkar81.nudgely.places.Places.register(this, force = true); App.toast("Place reminders are off") }
     override fun openVoices() { st.voicePick = true }
+    override fun openSayAs() { st.sayAsOpen = true }
 
     override fun readDay() {
         lifecycleScope.launch {
