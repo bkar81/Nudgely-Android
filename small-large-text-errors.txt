@@ -1,0 +1,15 @@
+--------- beginning of system
+12-31 17:21:25.572   517   539 E BLASTSyncEngine: WM sent Transaction to organized, but never received commit callback. Application ANR likely to follow.
+12-31 17:21:31.140   517   990 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=768x1280 ROTATION_0}
+--------- beginning of main
+12-31 17:21:31.271   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:31.318   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:35.416   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:35.436   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:36.314   517   593 E Transition: Trying to add a ready-group twice: Display{#0 state=ON size=768x1280 ROTATION_0}
+12-31 17:21:36.525   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:36.550   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:38.656  1833  1833 E A       : disposing SearchServiceClient after timeout []
+12-31 17:21:39.315   517  3241 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-31 17:21:40.569   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-31 17:21:40.589   827   896 E OpenGLRenderer: Unable to match the desired swap behavior.
