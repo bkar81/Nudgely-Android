@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,7 +84,7 @@ fun PrimaryBtn(text: String, icon: String? = null, small: Boolean = false, enabl
         colors = ButtonDefaults.buttonColors(containerColor = pal.p, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = if (small) 12.dp else 18.dp, vertical = 6.dp)) {
         if (icon != null) { Ico(icon, 18.dp, Color.White); Spacer(Modifier.width(6.dp)) }
-        Text(text, fontWeight = FontWeight.Bold, fontSize = if (small) 14.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, fontWeight = FontWeight.Bold, fontSize = if (small) 14.sp else 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -93,7 +94,7 @@ fun GhostBtn(text: String, icon: String? = null, danger: Boolean = false, modifi
     OutlinedButton(onClick, modifier.heightIn(min = 40.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, if (danger) pal.warn.copy(alpha = .5f) else pal.line),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = c, containerColor = pal.card), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
         if (icon != null) { Ico(icon, 18.dp, c); Spacer(Modifier.width(6.dp)) }
-        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 

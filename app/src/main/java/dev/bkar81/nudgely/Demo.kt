@@ -39,7 +39,7 @@ object Demo {
                 val out = java.io.File(a.filesDir, "voicetest.txt")
                 runCatching {
                     val t0 = System.currentTimeMillis()
-                    val (s0, sr) = dev.bkar81.nudgely.voice.Neural.generate(a, v, "Good morning! You have three reminders today. The dentist is at 5:30 PM, and don't forget the milk packet.")
+                    val (s0, sr) = dev.bkar81.nudgely.voice.Neural.generate(a, v, "Good morning Meenakshi! You have three reminders today. The dentist is at 5:30 PM, Venkat's tickets, and \u20b9500 for the milk packets.")
                     val ms = System.currentTimeMillis() - t0
                     dev.bkar81.nudgely.voice.Wav.write(java.io.File(a.filesDir, "voicecache/test_" + v.replace(':', '_') + ".wav"), s0, sr)
                     out.appendText("$v ok samples=${s0.size} sr=$sr secs=${"%.2f".format(s0.size / sr.toDouble())} took_ms=$ms\n")

@@ -59,7 +59,7 @@ data class NVoice(val sid: Int, val key: String) {
 
 object Models {
     val KOKORO = Model("kokoro", "Natural voices", "kokoro-int8-multi-lang-v1_0.tar.bz2", "kokoro-int8-multi-lang-v1_0", 132_371_493,
-        "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7", 165, "Kokoro v1.0 by hexgrad, Apache 2.0")
+        "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7", 150, "Kokoro v1.0 by hexgrad, Apache 2.0")
     val POCKET = Model("pocket", "My voice", "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2", "sherpa-onnx-pocket-tts-int8-2026-01-26", 98_337_865,
         "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293", 200, "Pocket TTS by Kyutai, CC BY 4.0")
     fun byId(id: String) = if (id == "pocket") POCKET else KOKORO
@@ -119,7 +119,7 @@ object Models {
             OneTimeWorkRequestBuilder<UnpackWorker>().setInputData(workDataOf("m" to modelId)).build())
     }
 
-    private val SKIP = Regex("(^|/)(test_wavs|dict)/|lexicon-zh\\.txt$|\\.fst$|README\\.md$|generate_.*\\.py$")
+    private val SKIP = Regex("(^|/)(test_wavs|dict|espeak-ng-data)/|lexicon-zh\\.txt$|\\.fst$|README\\.md$|generate_.*\\.py$")
 
     fun unpack(ctx: Context, m: Model) {
         val arc = File(ctx.getExternalFilesDir("dl"), m.file)
@@ -141,6 +141,7 @@ object Models {
                     FileOutputStream(f).use { o -> tar.copyTo(o, 1 shl 16) }
                 }
             }
+            Neural.release(); Lexi.reset()
             out.deleteRecursively(); if (!tmp.renameTo(out)) throw Exception("Not enough space on the phone")
             File(out, ".ok").writeText(m.id)
             Store.putStr("dlerr_" + m.id, null)
@@ -151,7 +152,7 @@ object Models {
         }
     }
 
-    fun remove(ctx: Context, m: Model) { Neural.release(); dir(ctx, m).deleteRecursively(); Store.bump() }
+    fun remove(ctx: Context, m: Model) { Neural.release(); Lexi.reset(); dir(ctx, m).deleteRecursively(); Store.bump() }
 
     private fun sha(f: File): String {
         val md = MessageDigest.getInstance("SHA-256")
@@ -227,7 +228,7 @@ object Neural {
             } else {
                 val d = Models.dir(ctx, Models.KOKORO).path + "/"; val gb = k.endsWith("gb")
                 OfflineTtsConfig(model = OfflineTtsModelConfig(kokoro = OfflineTtsKokoroModelConfig(model = d + "model.int8.onnx", voices = d + "voices.bin", tokens = d + "tokens.txt",
-                    dataDir = d + "espeak-ng-data", lexicon = d + (if (gb) "lexicon-gb-en.txt" else "lexicon-us-en.txt"), lang = if (gb) "en-gb" else "en-us"),
+                    lexicon = Lexi.lexicons(ctx, gb), lang = if (gb) "en-gb" else "en-us"),
                     numThreads = threads(), debug = false, provider = "cpu"), maxNumSentences = 1)
             }
             val t = OfflineTts(config = cfg); tts = t; key = k
@@ -246,6 +247,11 @@ object Neural {
     /** Makes speech for [text]. [onChunk] gets audio as it is made; return false to stop. Call off the main thread. */
     fun generate(ctx: Context, v: String, text0: String, onChunk: ((FloatArray) -> Boolean)? = null, refOverride: Pair<FloatArray, Int>? = null): Pair<FloatArray, Int> = synchronized(lock) {
         val text = SpeechText.prepare(text0)
+        if (v != "me") {
+            // words the voice doesn't know (names, plurals) get a pronunciation in the extra word list; the engine then reloads it
+            val gb = Models.voice(v)?.british == true
+            if (runCatching { Lexi.ensure(ctx, gb, text) }.getOrDefault(false) && key.startsWith("kokoro")) { tts?.release(); tts = null; key = "" }
+        }
         val t = engine(ctx, v)
         val t0 = System.nanoTime()
         val cb: (FloatArray) -> Int = { a -> if (onChunk == null || onChunk(a)) 1 else 0 }
@@ -364,4 +370,59 @@ object Wav {
         }
         return FloatArray(0) to 24_000
     }
+}
+
+
+/** The natural voice's word lists: the main one plus an extra one Nudgely writes for words the main one lacks. */
+object Lexi {
+    private var lang = ""
+    private val good = HashSet<String>()          // words already checked (known, or nothing to add)
+    private var extra = LinkedHashMap<String, String>()
+    private var tokens: Set<String>? = null
+
+    private fun base(ctx: Context, gb: Boolean) = File(Models.dir(ctx, Models.KOKORO), if (gb) "lexicon-gb-en.txt" else "lexicon-us-en.txt")
+    private fun extraFile(ctx: Context, gb: Boolean) = File(Models.dir(ctx, Models.KOKORO), if (gb) "lexicon-extra-gb.txt" else "lexicon-extra-us.txt")
+
+    /** The lexicon setting for the engine: the main list, plus the extra list when it has words. */
+    fun lexicons(ctx: Context, gb: Boolean): String {
+        val x = extraFile(ctx, gb)
+        return base(ctx, gb).path + if (x.length() > 0) "," + x.path else ""
+    }
+
+    private fun load(ctx: Context, gb: Boolean) {
+        val l = if (gb) "gb" else "us"
+        if (lang == l) return
+        lang = l; good.clear(); extra = LinkedHashMap()
+        val x = extraFile(ctx, gb)
+        if (x.exists()) x.forEachLine { line -> val k = line.substringBefore(' '); if (k.isNotEmpty() && ' ' in line) extra[k] = line.substringAfter(' ') }
+        if (tokens == null) tokens = File(Models.dir(ctx, Models.KOKORO), "tokens.txt").readLines().map { it.substringBeforeLast(' ') }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    /** Adds words in [text] that the voice doesn't know to the extra list. True when the list changed. */
+    @Synchronized fun ensure(ctx: Context, gb: Boolean, text: String): Boolean {
+        load(ctx, gb)
+        val todo = Oov.words(text).filterKeys { it !in good && it !in extra }
+        if (todo.isEmpty()) return false
+        val need = todo.keys.flatMap { Oov.candidates(it) }.toHashSet()
+        val known = HashMap<String, String>()
+        base(ctx, gb).bufferedReader().useLines { lines -> lines.forEach { line ->
+            val sp = line.indexOf(' ')
+            if (sp > 0) { val k = line.substring(0, sp); if (k in need && k !in known) known[k] = line.substring(sp + 1) }
+        } }
+        var changed = false
+        for ((w, caps) in todo) {
+            val p = Oov.build(w, caps, known, tokens ?: emptySet())
+            if (p == null) good.add(w) else { extra[w] = p; changed = true }
+        }
+        if (good.size > 20_000) good.clear()
+        if (changed) {
+            val f = extraFile(ctx, gb); val tmp = File(f.path + ".tmp")
+            tmp.writeText(extra.entries.joinToString("") { it.key + " " + it.value + "\n" })
+            tmp.renameTo(f)
+        }
+        return changed
+    }
+
+    /** Forget the extra lists (the voice pack was removed). */
+    @Synchronized fun reset() { lang = ""; good.clear(); extra = LinkedHashMap(); tokens = null }
 }

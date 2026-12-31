@@ -93,6 +93,7 @@ if [ "$NAME" = "normal" ]; then
     adb shell run-as $PKG mkdir -p files/voice && adb shell "run-as $PKG sh -c 'cat /data/local/tmp/bria.wav > files/voice/me.wav'"
   adb shell am start -W -n $PKG/dev.bkar81.nudgely.MainActivity --es voiceGen me; sleep 60
   adb exec-out run-as $PKG cat files/voicetest.txt > "shots/$NAME-voicetest.txt" || true
+  adb exec-out run-as $PKG cat files/models/kokoro-int8-multi-lang-v1_0/lexicon-extra-us.txt > "shots/$NAME-extra-words.txt" || true
   mkdir -p shots/wav
   for f in $(adb shell run-as $PKG ls files/voicecache | tr -d '\r' | grep '^test_'); do adb exec-out run-as $PKG cat files/voicecache/$f > shots/wav/$f; done
   adb logcat -d | grep -iE "sherpa|onnx|FATAL|AndroidRuntime" | tail -80 > "shots/$NAME-voice-log.txt" || true
