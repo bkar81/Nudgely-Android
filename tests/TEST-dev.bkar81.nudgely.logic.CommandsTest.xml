@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.bkar81.nudgely.logic.CommandsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:13:37.046Z" hostname="runnervmtxfie" time="0.15">
+  <properties/>
+  <testcase name="questions" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.111"/>
+  <testcase name="places" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.011"/>
+  <testcase name="matching" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.002"/>
+  <testcase name="changes" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.011"/>
+  <testcase name="repeats" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.007"/>
+  <testcase name="yesNoAndFollowUp" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.002"/>
+  <testcase name="addsStayAdds" classname="dev.bkar81.nudgely.logic.CommandsTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

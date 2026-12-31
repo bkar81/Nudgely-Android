@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="dev.bkar81.nudgely.logic.OovTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:13:37.204Z" hostname="runnervmtxfie" time="0.033">
+  <properties/>
+  <testcase name="suffixes" classname="dev.bkar81.nudgely.logic.OovTest" time="0.01"/>
+  <testcase name="joinedWords" classname="dev.bkar81.nudgely.logic.OovTest" time="0.002"/>
+  <testcase name="plurals" classname="dev.bkar81.nudgely.logic.OovTest" time="0.002"/>
+  <testcase name="capitalsAreSpelled" classname="dev.bkar81.nudgely.logic.OovTest" time="0.001"/>
+  <testcase name="namesAreGuessed" classname="dev.bkar81.nudgely.logic.OovTest" time="0.002"/>
+  <testcase name="findsWords" classname="dev.bkar81.nudgely.logic.OovTest" time="0.013"/>
+  <testcase name="knownWordsAreLeftAlone" classname="dev.bkar81.nudgely.logic.OovTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
